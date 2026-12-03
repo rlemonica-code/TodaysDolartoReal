@@ -190,8 +190,9 @@ function Quote({cls,title,note,q,flash}){
 }
 
 function App(){
-  const [cfg,setCfg]=useState(()=>load('cfg',{spread:2,iof:1.1,token:'',sec:3}));
-  useEffect(()=>save('cfg',cfg),[cfg]);
+  const [cfg,setCfg]=useState(()=>load('cfg2',{spread:1.7,iof:3.5,adj:0,token:'',sec:3}));
+  useEffect(()=>save('cfg2',cfg),[cfg]);
+  const [cal,setCal]=useState('');
   const [usdS,setUsd]=useState(()=>String(load('conv',{usd:1000}).usd));
   const usd=Math.max(0,+String(usdS).replace(',','.')||0);
   useEffect(()=>save('conv',{usd:usdS}),[usdS]);
@@ -262,8 +263,11 @@ function App(){
 
   const com=live&&live.com,tur=live&&live.tur;
   const sp=+cfg.spread||0,io=+cfg.iof||0;
-  const nomad=com?com.ask*(1+sp/100)*(1+io/100):null;
-  const nq=com?{bid:nomad,ask:nomad,high:com.high*(1+sp/100)*(1+io/100),low:com.low*(1+sp/100)*(1+io/100),pct:com.pct,vari:com.vari*(1+sp/100)*(1+io/100),ts:com.ts}:null;
+  const adj=+cfg.adj||0;
+  const base=com?com.ask*(1+adj/100):null;
+  const nomad=base!=null?base*(1+io/100)*(1+sp/100):null;
+  const fees=nomad!=null?nomad-base:null;
+  const calibrate=()=>{const v=+String(cal).replace(',','.');if(com&&v>1){setC('adj',+((v/com.ask-1)*100).toFixed(4));setCal('')}};
   const gap=com&&tur?(tur.ask/com.ask-1)*100:null;
 
   const opts=[
@@ -293,8 +297,17 @@ function App(){
         note="Cotação do mercado interbancário. Referência para empresas e contas globais."/>
       <${Quote} cls="tur" title="Dólar turismo" q=${tur} flash=${tur&&tur.ts}
         note="Referência para papel-moeda. Casas de câmbio cobram IOF e margem por cima."/>
-      <${Quote} cls="nom" title="Nomad (estimado)" q=${nq} flash=${com&&com.ts}
-        note=${`Venda comercial + ${num(sp,1)}% de spread + ${num(io,2)}% de IOF. Confirme no app antes de converter.`}/>
+      <section className="card nom">
+        <div className="lab">Nomad (estimado)<small>${com?'às '+hm(com.ts):''}</small></div>
+        <div className="kind">Total por dólar, com taxas</div>
+        <div className=${'big'+(com?' flash':'')} key=${com&&com.ts}><span>R$</span>${num(nomad)}</div>
+        <div className="chg">${num(sp+io+sp*io/100,2)}% acima do dólar-base</div>
+        <dl className="rows"><dt>Dólar (base)</dt><dd>${num(base)}</dd>
+          <dt>Taxas</dt><dd>${num(fees)}</dd>
+          <dt>IOF ${num(io,1)}% + conversão ${num(sp,1)}%</dt><dd></dd>
+          <dt><strong>Total</strong></dt><dd><strong>${num(nomad)}</strong></dd></dl>
+        <p className="note">${adj?`Base = venda comercial ${adj>0?'+':''}${num(adj,2)}% (calibrado com o app).`:'Base = venda comercial. Calibre em Ajustes com o valor do app.'} Confirme no app antes de converter.</p>
+      </section>
     </div>
     <p className="note">Leituras nesta sessão: ${st.n}${st.last?' · última às '+hm(st.last):''}${diag?' · comercial via '+diag.comSrc+', turismo via AwesomeAPI':''}</p>
     ${diag&&html`<dl className="rows diag" aria-label="Diagnóstico das fontes">
@@ -335,12 +348,16 @@ function App(){
     <details>
       <summary>Ajustes</summary>
       <div className="cfg">
-        <div><label htmlFor="sp">Spread Nomad (%)</label><input id="sp" type="number" inputMode="decimal" step="0.1" min="0" value=${cfg.spread} onChange=${e=>setC('spread',e.target.value)}/>
-          <p className="note">De 1% a 2%, conforme seu nível no Nomad Pass.</p></div>
-        <div><label htmlFor="io">IOF (%)</label><input id="io" type="number" inputMode="decimal" step="0.01" min="0" value=${cfg.iof} onChange=${e=>setC('iof',e.target.value)}/>
-          <p className="note">1,1% é o que a Nomad informa para a conta-corrente. Ajuste se a regra mudar.</p></div>
+        <div><label htmlFor="sp">Taxa de conversão Nomad (%)</label><input id="sp" type="number" inputMode="decimal" step="0.1" min="0" value=${cfg.spread} onChange=${e=>setC('spread',e.target.value)}/>
+          <p className="note">No seu app aparece 1,7%. Muda conforme o nível no Nomad Pass.</p></div>
+        <div><label htmlFor="io">IOF / "Expenses" (%)</label><input id="io" type="number" inputMode="decimal" step="0.01" min="0" value=${cfg.iof} onChange=${e=>setC('iof',e.target.value)}/>
+          <p className="note">No seu app aparece 3,5%. Ajuste se a regra mudar.</p></div>
         <div><label htmlFor="sec">Atualizar a cada (s)</label><input id="sec" type="number" inputMode="numeric" min="3" step="1" defaultValue=${cfg.sec} onBlur=${e=>{e.target.value=Math.max(3,Math.round(+e.target.value||3));setC('sec',+e.target.value)}}/>
           <p className="note">Mínimo de 3 s. Pausa sozinho quando a aba fica em segundo plano.</p></div>
+        <div><label htmlFor="cal">Calibrar dólar-base da Nomad</label>
+          <div style=${{display:'flex',gap:8}}><input id="cal" type="text" inputMode="decimal" placeholder=${base?num(base):'5,5918'} value=${cal} onChange=${e=>setCal(e.target.value)}/>
+          <button className="btn" onClick=${calibrate} disabled=${!com}>Calibrar</button></div>
+          <p className="note">Digite o valor "US dollar" que o app mostra agora. Ajuste atual: ${adj>0?'+':''}${num(adj,2)}% sobre a venda comercial.${adj?' ':''}${adj?html`<a href="#" onClick=${e=>{e.preventDefault();setC('adj',0)}}>Zerar</a>`:''}</p></div>
         <div><label htmlFor="tk">Chave da AwesomeAPI (opcional)</label><input id="tk" type="password" autoComplete="off" value=${cfg.token} onChange=${e=>setC('token',e.target.value)}/>
           <p className="note">Sem chave, a API devolve valores em cache de até 1 minuto.</p></div>
       </div>
