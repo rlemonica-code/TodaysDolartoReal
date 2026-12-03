@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dólar">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+<title>Dólar ao vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: painel de cotação, sóbrio e exato, como um quadro de horários suíço.
+   IDEA: o placar de câmbio de aeroporto — números enormes, alinhados, atualizando.
+   PICTURE: os três números ao vivo + gráfico intradiário e de 30 dias.
+   COLOUR and TYPE: branco, preto, vermelho sinal #e4002b só no "ao vivo" e no turismo; Archivo larga 800.
+   LAYOUT: margem esquerda rígida, régua grossa no topo, cards em grade que vira coluna no retrato. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#0b0b0b,#f2f2f2);
+  --mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e3e3e3,#262626);
+  --soft:light-dark(#f4f4f4,#171717);--red:#e4002b;--ok:light-dark(#0a7d32,#3ccf72)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px,env(safe-area-inset-left));max-width:1320px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-top:calc(clamp(16px,2.4vw,28px) + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0;font-stretch:112%;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mute);flex:none}
+.dot.ok{background:var(--red);animation:pulse 1.6s infinite}
+.dot.err{background:#b80}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(228,0,43,.55)}70%{box-shadow:0 0 0 10px rgba(228,0,43,0)}100%{box-shadow:0 0 0 0 rgba(228,0,43,0)}}
+@media (prefers-reduced-motion:reduce){.dot.ok{animation:none}}
+button,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border:2px solid var(--ink);background:transparent;border-radius:0;font-weight:700;cursor:pointer}
+.btn.on{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0;border-top:3px solid var(--ink)}
+.card{padding:18px 20px 22px 0;border-bottom:1px solid var(--line)}
+.card+.card{padding-left:20px;border-left:1px solid var(--line)}
+@media(max-width:700px){.card+.card{border-left:0;padding-left:0}}
+.lab{font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.lab small{font-weight:400;color:var(--mute);font-size:13px}
+.big{font-size:clamp(42px,6vw,80px);line-height:1;font-weight:800;font-stretch:112%;letter-spacing:-.02em;margin:10px 0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big span{font-size:.36em;font-weight:600;margin-right:.18em;vertical-align:.9em;letter-spacing:0}
+.tur .big{color:var(--red)}
+.kind{font-size:13px;color:var(--mute);margin-top:6px;font-weight:600}
+.big{margin-top:2px}
+.chg{font-weight:700;font-variant-numeric:tabular-nums}
+.up{color:var(--red)}.down{color:var(--ok)}
+.rows{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}
+.rows dt{color:var(--mute)}.rows dd{margin:0;text-align:right;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.diag{max-width:560px;font-size:13px}.diag dd{text-align:left;white-space:normal}
+.flash{animation:fl .9s ease-out}
+@keyframes fl{from{background:light-dark(#fff3c4,#3a3000)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+h2{font-size:22px;line-height:1.15;margin:0 0 4px;font-weight:800;font-stretch:108%}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 40px}
+.fig{position:relative;height:280px;margin-top:10px;touch-action:pan-y}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);background:var(--soft)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;white-space:nowrap;font-variant-numeric:tabular-nums;transform:translateX(-50%)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.conv{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:20px 40px;align-items:start;border-top:3px solid var(--ink);padding-top:18px}
+@media(max-width:700px){.conv{grid-template-columns:1fr}}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}
+input[type=number],input[type=text],input[type=password]{width:100%;min-height:48px;font-size:22px;padding:6px 12px;border:2px solid var(--ink);background:var(--bg);border-radius:0;font-variant-numeric:tabular-nums}
+.cmp{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cmp td{padding:10px 0;border-bottom:1px solid var(--line)}
+.cmp td:last-child{text-align:right;font-weight:800;font-size:clamp(20px,2.6vw,28px);white-space:nowrap}
+.cmp .bar{height:6px;background:var(--ink);margin-top:6px}
+.cmp tr.t .bar{background:var(--red)}
+details{border-top:3px solid var(--ink);padding-top:12px}
+summary{cursor:pointer;font-weight:800;font-size:20px;min-height:44px;display:flex;align-items:center}
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:18px 24px;margin-top:12px}
+.cfg input{font-size:18px}
+footer{color:var(--mute);font-size:13px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+footer a{color:inherit}
+.err{background:light-dark(#fff1e0,#2a1a00);border-left:6px solid #d08000;padding:10px 14px;font-size:15px;margin-top:14px}
+</style>
+</head>
+<body>
+<div id="root"><div class="band"><h1>Dólar ao vivo</h1><p class="sub" id="boot">Carregando painel…</p></div></div>
+<script>
+setTimeout(function(){var b=document.getElementById('boot');if(!b)return;
+  b.innerHTML='<strong>O painel não iniciou.</strong> Se você abriu o arquivo pelo app Arquivos ou por um anexo, o iPad mostra só uma pré-visualização e não roda o código. Abra a página por um endereço https:// no Safari (por exemplo, publicada no GitHub Pages). Se já está no Safari, verifique a conexão: o painel precisa baixar o React de cdnjs.cloudflare.com.';},6000);
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js" crossorigin></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js" crossorigin></script>
+<script>
+{
+const {useState,useEffect,useRef,useCallback,useMemo}=React;
+const html=htm.bind(React.createElement);
+const API='https://economia.awesomeapi.com.br/json';
+const TZ='America/Sao_Paulo';
+
+const num=(v,d=4)=>v==null||!isFinite(v)?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const brl=v=>v==null||!isFinite(v)?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const dm=t=>new Date(t).toLocaleDateString('pt-BR',{timeZone:TZ,day:'2-digit',month:'2-digit'});
+const load=(k,d)=>{try{const v=localStorage.getItem('dolar.'+k);return v==null?d:{...d,...JSON.parse(v)}}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('dolar.'+k,JSON.stringify(v))}catch(e){}};
+const tok=t=>t?'?token='+encodeURIComponent(t.trim()):'';
+const parse=o=>({bid:+o.bid,ask:+o.ask,high:+o.high,low:+o.low,pct:+o.pctChange,vari:+o.varBid,ts:+o.timestamp*1000});
+const UOL='https://api.cotacoes.uol.com.br/currency/intraday/list?format=JSON&currency=1&fields=bidvalue,askvalue,maxbid,minbid,variationbid,variationpercentbid,date';
+const timed=(url,opt={})=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);
+  return fetch(url,{...opt,signal:c.signal,cache:'no-store'}).finally(()=>clearTimeout(t))};
+const uolDate=d=>{const s=String(d||'');if(/^\d{14}$/.test(s)){return new Date(`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}T${s.slice(8,10)}:${s.slice(10,12)}:${s.slice(12,14)}-03:00`).getTime()}
+  const t=Date.parse(s);return isFinite(t)?t:Date.now()};
+async function fetchUol(){
+  const r=await timed(UOL);
+  if(!r.ok) throw new Error('respondeu '+r.status);
+  const j=await r.json();
+  const docs=(j&&(j.docs||j.data||j))||[];
+  const list=Array.isArray(docs)?docs:[docs];
+  if(!list.length) throw new Error('resposta vazia');
+  const d=list.reduce((a,b)=>String(b.date)>String(a.date)?b:a);
+  const bid=+d.bidvalue,ask=+(d.askvalue||d.bidvalue);
+  if(!isFinite(bid)||bid<1) throw new Error('formato inesperado');
+  const vari=+d.variationbid||0;
+  return {bid,ask,high:+d.maxbid||bid,low:+d.minbid||bid,pct:+d.variationpercentbid||0,vari,ts:uolDate(d.date)};
+}
+async function fetchAwesome(token){
+  const r=await timed(`${API}/last/USD-BRL,USD-BRLT${tok(token)}`);
+  if(!r.ok) throw new Error(r.status===429?'limite de requisições atingido':'respondeu '+r.status);
+  const j=await r.json();
+  if(!j.USDBRL) throw new Error(j.message||'resposta inesperada');
+  return {com:parse(j.USDBRL),tur:j.USDBRLT?parse(j.USDBRLT):null};
+}
+
+function Chart({series,fmtX,empty}){
+  const box=useRef(null);
+  const [w,setW]=useState(600);const [h,setH]=useState(280);
+  const [hover,setHover]=useState(null);
+  useEffect(()=>{const el=box.current;if(!el)return;
+    const ro=new ResizeObserver(()=>{setW(el.clientWidth);setH(el.clientHeight)});ro.observe(el);return()=>ro.disconnect()},[]);
+  const pts=series.flatMap(s=>s.pts).filter(p=>isFinite(p.v));
+  const ok=pts.length>=2&&series[0].pts.length>=2;
+  let body=null,tip=null;
+  if(ok){
+    const narrow=w<520,L=narrow?8:58,R=narrow?62:76,T=14,B=28;
+    const t0=Math.min(...pts.map(p=>p.t)),t1=Math.max(...pts.map(p=>p.t));
+    let v0=Math.min(...pts.map(p=>p.v)),v1=Math.max(...pts.map(p=>p.v));
+    const pad=Math.max((v1-v0)*.12,.002);v0-=pad;v1+=pad;
+    const X=t=>L+(t1===t0?0:(t-t0)/(t1-t0))*(w-L-R);
+    const Y=v=>T+(1-(v-v0)/(v1-v0))*(h-T-B);
+    const ticks=[0,1,2,3].map(i=>v0+(v1-v0)*(i+.5)/4);
+    const xt=[t0,(t0+t1)/2,t1];
+    let ends=series.map(s=>{const p=s.pts.filter(q=>isFinite(q.v)).at(-1);return p?{y:Y(p.v),v:p.v,c:s.color}:null}).filter(Boolean).sort((a,b)=>a.y-b.y);
+    for(let i=1;i<ends.length;i++) if(ends[i].y-ends[i-1].y<18) ends[i].y=ends[i-1].y+18;
+    body=html`<svg viewBox=${`0 0 ${w} ${h}`} role="img" aria-label="gráfico de cotação">
+      ${ticks.map(v=>html`<g key=${v}><line x1=${L} x2=${w-R} y1=${Y(v)} y2=${Y(v)} stroke="var(--line)"/>
+        ${!narrow&&html`<text x=${L-8} y=${Y(v)+4} textAnchor="end" fontSize="12" fill="var(--mute)">${num(v,3)}</text>`}</g>`)}
+      ${xt.map((t,i)=>html`<text key=${i} x=${X(t)} y=${h-8} fontSize="12" fill="var(--mute)" textAnchor=${i===0?'start':i===2?'end':'middle'}>${fmtX(t)}</text>`)}
+      ${series.map(s=>{const p=s.pts.filter(q=>isFinite(q.v));if(p.length<2)return null;
+        const d=p.map((q,i)=>(i?'L':'M')+X(q.t).toFixed(1)+' '+Y(q.v).toFixed(1)).join('');
+        return html`<path key=${s.name} d=${d} fill="none" stroke=${s.color} strokeWidth="2.5" strokeLinejoin="round"/>`})}
+      ${ends.map((e,i)=>html`<text key=${i} x=${w-R+8} y=${e.y+4} fontSize="13" fontWeight="700" fill=${e.c}>${num(e.v,3)}</text>`)}
+      ${hover&&html`<line x1=${X(hover.t)} x2=${X(hover.t)} y1=${T} y2=${h-B} stroke="var(--ink)" strokeDasharray="3 3"/>`}
+      ${hover&&hover.vals.map((v,i)=>isFinite(v.v)&&html`<circle key=${i} cx=${X(hover.t)} cy=${Y(v.v)} r="4.5" fill=${v.c} stroke="var(--bg)" strokeWidth="2"/>`)}
+    </svg>`;
+    const move=e=>{const r=box.current.getBoundingClientRect();const x=e.clientX-r.left;
+      const base=series[0].pts;let best=base[0];for(const p of base) if(Math.abs(X(p.t)-x)<Math.abs(X(best.t)-x)) best=p;
+      const vals=series.map(s=>{let b=s.pts[0];for(const p of s.pts) if(Math.abs(p.t-best.t)<Math.abs(b.t-best.t)) b=p;return {v:b?b.v:NaN,c:s.color,n:s.name}});
+      setHover({t:best.t,vals,x:Math.min(Math.max(X(best.t),80),w-80)})};
+    tip=hover&&html`<div className="tip" style=${{left:hover.x+'px'}}>${fmtX(hover.t)} · ${hover.vals.filter(v=>isFinite(v.v)).map(v=>v.n+' '+num(v.v,4)).join(' · ')}</div>`;
+    return html`<div className="fig" ref=${box} onPointerMove=${move} onPointerDown=${move} onPointerLeave=${()=>setHover(null)}>${body}${tip}</div>`;
+  }
+  return html`<div className="fig" ref=${box}><div className="empty">${empty}</div></div>`;
+}
+
+function Quote({cls,title,note,q,flash}){
+  const c=q&&q.pct>0?'up':q&&q.pct<0?'down':'';
+  return html`<section className=${'card '+cls}>
+    <div className="lab">${title}<small>${q?'às '+hm(q.ts):''}</small></div>
+    <div className="kind">Venda</div>
+    <div className=${'big'+(flash?' flash':'')} key=${flash}><span>R$</span>${num(q&&q.ask)}</div>
+    <div className=${'chg '+c}>${q?(q.pct>0?'▲ ':q.pct<0?'▼ ':'')+num(q.pct,2)+'% · '+(q.vari>0?'+':'')+num(q.vari,4)+' no dia':'—'}</div>
+    <dl className="rows"><dt>Venda</dt><dd><strong>${num(q&&q.ask)}</strong></dd><dt>Compra</dt><dd>${num(q&&q.bid)}</dd>
+      <dt>Máxima do dia (compra)</dt><dd>${num(q&&q.high)}</dd><dt>Mínima do dia (compra)</dt><dd>${num(q&&q.low)}</dd></dl>
+    <p className="note">${note}</p></section>`;
+}
+
+function App(){
+  const [cfg,setCfg]=useState(()=>load('cfg',{spread:2,iof:1.1,token:'',sec:3}));
+  useEffect(()=>save('cfg',cfg),[cfg]);
+  const [usdS,setUsd]=useState(()=>String(load('conv',{usd:1000}).usd));
+  const usd=Math.max(0,+String(usdS).replace(',','.')||0);
+  useEffect(()=>save('conv',{usd:usdS}),[usdS]);
+  const [live,setLive]=useState(null);
+  const [ticks,setTicks]=useState([]);
+  const [daily,setDaily]=useState(null);
+  const [st,setSt]=useState({s:'load',msg:'Conectando…',last:0,n:0});
+  const [paused,setPaused]=useState(false);
+  const [left,setLeft]=useState(cfg.sec);
+  const [wake,setWake]=useState(false);
+  const [diag,setDiag]=useState(null);
+  const backoff=useRef(0),lock=useRef(null),tokRef=useRef(cfg.token);
+  tokRef.current=cfg.token;
+
+  const fetchLive=useCallback(async()=>{
+    const why=e=>e&&e.name==='AbortError'?'sem resposta em 6 s':e instanceof TypeError?'bloqueada pelo navegador ou sem rede':(e&&e.message)||String(e);
+    const [u,a]=await Promise.allSettled([fetchUol(),fetchAwesome(tokRef.current)]);
+    const com=u.status==='fulfilled'?u.value:a.status==='fulfilled'?a.value.com:null;
+    const tur=a.status==='fulfilled'?a.value.tur:null;
+    setDiag({uol:u.status==='fulfilled'?'ok':why(u.reason),awe:a.status==='fulfilled'?'ok':why(a.reason),
+      comSrc:u.status==='fulfilled'?'UOL':a.status==='fulfilled'?'AwesomeAPI':'—',at:Date.now()});
+    if(!com&&!tur){
+      backoff.current=Math.min(60,Math.max(6,backoff.current*2));
+      setSt(s=>({...s,s:'err',msg:'Nenhuma fonte respondeu — nova tentativa em '+backoff.current+' s'}));
+      return;
+    }
+    backoff.current=0;
+    setLive(l=>({com:com||(l&&l.com),tur:tur||(l&&l.tur)}));
+    setTicks(x=>{const n=[...x,{t:Date.now(),com:com?com.ask:NaN,tur:tur?tur.ask:NaN}];return n.length>1200?n.slice(-1200):n});
+    setSt(s=>({s:'ok',msg:'Ao vivo',last:Date.now(),n:s.n+1}));
+  },[]);
+
+  const fetchDaily=useCallback(async()=>{
+    try{
+      const get=c=>fetch(`${API}/daily/${c}/30${tok(tokRef.current)}`).then(r=>r.ok?r.json():Promise.reject(r.status));
+      const [a,b]=await Promise.all([get('USD-BRL'),get('USD-BRLT')]);
+      const m=arr=>{const seen=new Set();return arr.map(o=>({t:+o.timestamp*1000,v:+(o.ask||o.bid)})).sort((x,y)=>x.t-y.t)
+        .filter(p=>{const k=dm(p.t);if(seen.has(k))return false;seen.add(k);return true})};
+      setDaily({com:m(a),tur:m(b)});
+    }catch(e){}
+  },[]);
+
+  useEffect(()=>{fetchLive();fetchDaily();const id=setInterval(fetchDaily,10*60*1000);return()=>clearInterval(id)},[]);
+
+  useEffect(()=>{
+    if(paused) return;
+    let n=cfg.sec,busy=false;setLeft(n);
+    const id=setInterval(()=>{
+      if(document.hidden||busy) return;
+      n-=1;
+      if(n<=0){busy=true;fetchLive().finally(()=>{busy=false;n=Math.max(cfg.sec,backoff.current);setLeft(n)});}
+      else setLeft(n);
+    },1000);
+    const vis=()=>{if(!document.hidden){n=1}};
+    document.addEventListener('visibilitychange',vis);
+    return()=>{clearInterval(id);document.removeEventListener('visibilitychange',vis)};
+  },[paused,cfg.sec]);
+
+  const toggleWake=async()=>{
+    try{
+      if(lock.current){await lock.current.release();lock.current=null;setWake(false);return}
+      if(!('wakeLock' in navigator)) throw 0;
+      lock.current=await navigator.wakeLock.request('screen');setWake(true);
+      lock.current.addEventListener('release',()=>{lock.current=null;setWake(false)});
+    }catch(e){setWake(false)}
+  };
+  useEffect(()=>{const f=()=>{if(!document.hidden&&wake&&!lock.current) toggleWake()};document.addEventListener('visibilitychange',f);return()=>document.removeEventListener('visibilitychange',f)},[wake]);
+
+  const com=live&&live.com,tur=live&&live.tur;
+  const sp=+cfg.spread||0,io=+cfg.iof||0;
+  const nomad=com?com.ask*(1+sp/100)*(1+io/100):null;
+  const nq=com?{bid:nomad,ask:nomad,high:com.high*(1+sp/100)*(1+io/100),low:com.low*(1+sp/100)*(1+io/100),pct:com.pct,vari:com.vari*(1+sp/100)*(1+io/100),ts:com.ts}:null;
+  const gap=com&&tur?(tur.ask/com.ask-1)*100:null;
+
+  const opts=[
+    {n:'Comercial',k:'c',v:com&&com.ask},
+    {n:'Turismo',k:'t',v:tur&&tur.ask},
+    {n:'Nomad (estimado)',k:'n',v:nomad}];
+  const maxV=Math.max(...opts.map(o=>(o.v||0)*usd),1);
+  const setC=(k,v)=>setCfg(c=>({...c,[k]:v}));
+
+  return html`
+  <header className="band">
+    <div><h1>Dólar agora${com?html`: R$ ${num(com.ask,4)}`:''}</h1>
+      <p className="sub">${gap!=null?`Venda: turismo está ${num(gap,2)}% acima do comercial · Nomad estimado em ${brl(nomad)}`:'Comercial, turismo e Nomad, atualizando sozinho'}</p></div>
+    <div className="status">
+      <span className=${'dot '+(paused?'':st.s)}></span>
+      <span>${paused?'Pausado':st.s==='ok'?`Ao vivo · próxima em ${left} s`:st.s==='err'?'Com problema':'Conectando…'}</span>
+      <button className=${'btn'+(paused?' on':'')} onClick=${()=>setPaused(p=>!p)}>${paused?'Retomar':'Pausar'}</button>
+      <button className=${'btn'+(wake?' on':'')} onClick=${toggleWake} title="Impede o iPad de apagar a tela">${wake?'Tela sempre ligada':'Manter tela ligada'}</button>
+    </div>
+  </header>
+
+  <main>
+  <div className="band" style=${{paddingTop:0}}>
+    ${st.s==='err'&&html`<div className="err">${st.msg}</div>`}
+    <div className="grid">
+      <${Quote} cls="com" title="Dólar comercial" q=${com} flash=${com&&com.ts}
+        note="Cotação do mercado interbancário. Referência para empresas e contas globais."/>
+      <${Quote} cls="tur" title="Dólar turismo" q=${tur} flash=${tur&&tur.ts}
+        note="Referência para papel-moeda. Casas de câmbio cobram IOF e margem por cima."/>
+      <${Quote} cls="nom" title="Nomad (estimado)" q=${nq} flash=${com&&com.ts}
+        note=${`Venda comercial + ${num(sp,1)}% de spread + ${num(io,2)}% de IOF. Confirme no app antes de converter.`}/>
+    </div>
+    <p className="note">Leituras nesta sessão: ${st.n}${st.last?' · última às '+hm(st.last):''}${diag?' · comercial via '+diag.comSrc+', turismo via AwesomeAPI':''}</p>
+    ${diag&&html`<dl className="rows diag" aria-label="Diagnóstico das fontes">
+      <dt>Fonte UOL</dt><dd className=${diag.uol==='ok'?'down':'up'}>${diag.uol==='ok'?'respondendo':'falhou: '+diag.uol}</dd>
+      <dt>Fonte AwesomeAPI</dt><dd className=${diag.awe==='ok'?'down':'up'}>${diag.awe==='ok'?'respondendo':'falhou: '+diag.awe}</dd>
+    </dl>`}
+  </div>
+
+  <div className="band two">
+    <section>
+      <h2>Hoje, leitura a leitura (venda)</h2>
+      <div className="legend"><span><i style=${{background:'var(--ink)'}}></i>Comercial</span><span><i style=${{background:'var(--red)'}}></i>Turismo</span></div>
+      <${Chart} fmtX=${t=>new Date(t).toLocaleTimeString('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit'})}
+        empty="O gráfico aparece após algumas leituras"
+        series=${[{name:'Com.',color:'var(--ink)',pts:ticks.map(p=>({t:p.t,v:p.com}))},{name:'Tur.',color:'var(--red)',pts:ticks.map(p=>({t:p.t,v:p.tur}))}]}/>
+    </section>
+    <section>
+      <h2>Últimos 30 dias (venda no fechamento)</h2>
+      <div className="legend"><span><i style=${{background:'var(--ink)'}}></i>Comercial</span><span><i style=${{background:'var(--red)'}}></i>Turismo</span></div>
+      <${Chart} fmtX=${dm} empty="Carregando histórico…"
+        series=${daily?[{name:'Com.',color:'var(--ink)',pts:daily.com},{name:'Tur.',color:'var(--red)',pts:daily.tur}]:[{name:'',color:'',pts:[]}]}/>
+    </section>
+  </div>
+
+  <div className="band">
+    <div className="conv">
+      <div><h2>Quanto custa em reais</h2>
+        <label htmlFor="usd" style=${{marginTop:12}}>Valor em dólares (US$)</label>
+        <input id="usd" type="text" inputMode="decimal" value=${usdS} onChange=${e=>setUsd(e.target.value)}/>
+        <p className="note">Usa o preço de venda de cada modalidade.</p></div>
+      <table className="cmp"><tbody>
+        ${opts.map(o=>html`<tr key=${o.k} className=${o.k}><td>${o.n}<div className="bar" style=${{width:((o.v||0)*usd/maxV*100)+'%'}}></div></td><td>${o.v?brl(o.v*usd):'—'}</td></tr>`)}
+      </tbody></table>
+    </div>
+  </div>
+
+  <div className="band">
+    <details>
+      <summary>Ajustes</summary>
+      <div className="cfg">
+        <div><label htmlFor="sp">Spread Nomad (%)</label><input id="sp" type="number" inputMode="decimal" step="0.1" min="0" value=${cfg.spread} onChange=${e=>setC('spread',e.target.value)}/>
+          <p className="note">De 1% a 2%, conforme seu nível no Nomad Pass.</p></div>
+        <div><label htmlFor="io">IOF (%)</label><input id="io" type="number" inputMode="decimal" step="0.01" min="0" value=${cfg.iof} onChange=${e=>setC('iof',e.target.value)}/>
+          <p className="note">1,1% é o que a Nomad informa para a conta-corrente. Ajuste se a regra mudar.</p></div>
+        <div><label htmlFor="sec">Atualizar a cada (s)</label><input id="sec" type="number" inputMode="numeric" min="3" step="1" defaultValue=${cfg.sec} onBlur=${e=>{e.target.value=Math.max(3,Math.round(+e.target.value||3));setC('sec',+e.target.value)}}/>
+          <p className="note">Mínimo de 3 s. Pausa sozinho quando a aba fica em segundo plano.</p></div>
+        <div><label htmlFor="tk">Chave da AwesomeAPI (opcional)</label><input id="tk" type="password" autoComplete="off" value=${cfg.token} onChange=${e=>setC('token',e.target.value)}/>
+          <p className="note">Sem chave, a API devolve valores em cache de até 1 minuto.</p></div>
+      </div>
+    </details>
+  </div>
+  </main>
+
+  <footer className="band">
+    Dados: dólar comercial da UOL (com a <a href="https://docs.awesomeapi.com.br/api-de-moedas" target="_blank" rel="noopener">AwesomeAPI</a> como reserva) e dólar turismo da AwesomeAPI.
+    O valor Nomad é uma estimativa calculada aqui; a Nomad não oferece cotação pública por API. Não é recomendação financeira.
+  </footer>`;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App}/>`);
+}
+</script>
+</body>
+</html>
