@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
+import { SessionChart, marketState, toMin } from './session.jsx';
 
 const API = 'https://economia.awesomeapi.com.br/json';
 const TZ = 'America/Sao_Paulo';
@@ -182,25 +183,38 @@ function Nomad({ com, base, fees, total, io, sp, adj }) {
   );
 }
 
-const RANGES = [{ k: 30, l: '30 min' }, { k: 60, l: '1 h' }, { k: 180, l: '3 h' }, { k: 0, l: 'Tudo' }];
+const RANGES = [{ k: 'm60', l: '1 h' }, { k: 'm180', l: '3 h' }, { k: 'd1', l: 'Dia' }, { k: 'd2', l: '2 dias' }, { k: 'd5', l: '5 dias' }];
 const SHOWS = [{ k: 'com', l: 'Comercial' }, { k: 'tur', l: 'Turismo' }, { k: 'both', l: 'Ambos' }];
 const THEMES = [{ k: 'auto', l: 'Auto' }, { k: 'light', l: 'Claro' }, { k: 'dark', l: 'Escuro' }];
 
 function App() {
   const [theme, setTheme] = useTheme();
-  const [cfg, setCfg] = useState(() => load('cfg2', { spread: 1.7, iof: 3.5, adj: 0, token: '', sec: 3 }));
+  const [cfg, setCfg] = useState(() => load('cfg2', { spread: 1.7, iof: 3.5, adj: 0, token: '', sec: 3, open: '09:00', close: '18:30' }));
   useEffect(() => save('cfg2', cfg), [cfg]);
   const setC = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
   const [usdS, setUsd] = useState(() => String(load('conv', { usd: 1000 }).usd));
   useEffect(() => save('conv', { usd: usdS }), [usdS]);
   const usd = Math.max(0, toNum(usdS) || 0);
-  const [range, setRange] = useState(() => load('range', { r: 60 }).r);
-  useEffect(() => save('range', { r: range }), [range]);
+  const [range, setRange] = useState(() => load('range2', { r: 'd1' }).r);
+  useEffect(() => save('range2', { r: range }), [range]);
   const [show, setShow] = useState(() => load('show', { s: 'com' }).s);
   useEffect(() => save('show', { s: show }), [show]);
 
   const [live, setLive] = useState(null);
-  const [intra, setIntra] = useState({ com: [], tur: [] });
+  const [intra, setIntra] = useState(() => {
+    const keep = Date.now() - 8 * 864e5;
+    const o = load('intra', { com: [], tur: [] });
+    const ok = (a) => (Array.isArray(a) ? a.filter((p) => p && p.t > keep && isFinite(p.v)) : []);
+    return { com: ok(o.com), tur: ok(o.tur) };
+  });
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const keep = Date.now() - 8 * 864e5;
+      const f = (a) => a.filter((p) => p.t > keep).slice(-6000).map((p) => ({ t: p.t, v: +p.v.toFixed(4) }));
+      save('intra', { com: f(intra.com), tur: f(intra.tur) });
+    }, 4000);
+    return () => clearTimeout(id);
+  }, [intra]);
   const [daily, setDaily] = useState(null);
   const [st, setSt] = useState({ s: 'load', msg: '', last: 0, n: 0 });
   const [paused, setPaused] = useState(false);
@@ -291,8 +305,8 @@ function App() {
   const gap = com && tur ? (tur.ask / com.ask - 1) * 100 : null;
   const calibrate = () => { const v = toNum(cal); if (com && v > 1) { setC('adj', +((v / com.ask - 1) * 100).toFixed(4)); setCal(''); } };
 
-  const cut = range ? now - range * 60000 : 0;
-  const inR = (pts) => pts.filter((p) => p.t >= cut);
+  const oMin = toMin(cfg.open, 540), cMin = toMin(cfg.close, 1110);
+  const mkt = marketState(now, oMin, cMin);
   const isLive = !paused && st.s === 'ok';
 
   const opts = [{ n: 'Comercial', k: 'c', v: com && com.ask }, { n: 'Turismo', k: 't', v: tur && tur.ask }, { n: 'Nomad (com taxas)', k: 'n', v: total }];
@@ -338,7 +352,7 @@ function App() {
               <div className="legend">
                 {show !== 'tur' && <span><i style={{ background: 'var(--ink)' }} />Comercial</span>}
                 {show !== 'com' && <span><i style={{ background: 'var(--red)' }} />Turismo</span>}
-                <span>{cfg.token ? 'Atualiza a cada leitura' : 'Sem chave, a API muda o valor 1 vez por minuto'}</span>
+                <span><span className={'dot ' + (mkt.open ? 'ok' : '')} style={{ display: 'inline-block', width: 9, height: 9, marginRight: 6, verticalAlign: 'middle' }} />{mkt.text}</span>
               </div>
             </div>
             <div className="ctrl">
@@ -354,8 +368,10 @@ function App() {
               </div>
             </div>
           </div>
-          <Chart height={340} live={isLive} now={now} fmtX={hm} fmtTip={hms} empty="Carregando o intraday…"
-            series={[{ k: 'com', name: 'Com.', color: 'var(--ink)', pts: inR(intra.com) }, { k: 'tur', name: 'Tur.', color: 'var(--red)', pts: inR(intra.tur) }].filter((x) => show === 'both' || x.k === show)} />
+          <SessionChart height={360} live={isLive} now={now} open={oMin} close={cMin} range={range}
+            empty={mkt.open ? 'Carregando o intraday…' : 'Sem leituras de pregão guardadas ainda. O gráfico enche a partir da próxima abertura.'}
+            series={[{ k: 'com', name: 'Com.', color: 'var(--ink)', pts: intra.com }, { k: 'tur', name: 'Tur.', color: 'var(--red)', pts: intra.tur }].filter((x) => show === 'both' || x.k === show)} />
+          <p className="meta">Só horário de pregão ({cfg.open}–{cfg.close}, seg a sex, horário de Brasília): noites e fins de semana ficam fora do eixo. {cfg.token ? 'Atualiza a cada leitura.' : 'Sem chave, a API muda o valor 1 vez por minuto.'} As leituras ficam guardadas neste aparelho por 8 dias.</p>
         </section>
 
         <div className="two">
@@ -407,6 +423,14 @@ function App() {
                 Digite o "US dollar" que o app mostra agora. Ajuste atual: {adj > 0 ? '+' : ''}{num(adj, 2)}%.{' '}
                 {adj ? <a href="#" onClick={(e) => { e.preventDefault(); setC('adj', 0); }}>Zerar</a> : null}
               </p>
+            </div>
+            <div>
+              <label>Horário do pregão de câmbio</label>
+              <div className="row">
+                <input aria-label="Abertura" className="inp" type="time" value={cfg.open} onChange={(e) => e.target.value && setC('open', e.target.value)} />
+                <input aria-label="Fechamento" className="inp" type="time" value={cfg.close} onChange={(e) => e.target.value && setC('close', e.target.value)} />
+              </div>
+              <p className="note">Abertura e fechamento, horário de Brasília. Padrão 09:00–18:30 (dólar futuro na B3).</p>
             </div>
             <div>
               <label htmlFor="sec">Atualizar a cada (s)</label>
