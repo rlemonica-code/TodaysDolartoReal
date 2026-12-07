@@ -151,11 +151,6 @@ export function SessionChart({ series, open, close, range, live, now, height, em
   return (
     <div className="fig" style={{ height: h }} ref={box} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHov(null)}>
       <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Gráfico intraday por pregão">
-        <defs>
-          <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="5" stroke="var(--guil)" strokeWidth="1.2" />
-          </pattern>
-        </defs>
         {dayInfo.map((di, k) => (
           <g key={di.d}>
             {k % 2 === 1 && <rect x={X(di.a)} y={PT - 22} width={X(di.b) - X(di.a)} height={h - PT - PB + 22} fill="var(--soft)" />}
@@ -180,7 +175,6 @@ export function SessionChart({ series, open, close, range, live, now, height, em
             <text x={X(t.x)} y={h - 9} fontSize="12" fill="var(--mute)" textAnchor="middle">{step >= 60 ? `${Math.floor(t.m / 60)}h` : clock(t.m)}</text>
           </g>
         ))}
-        {V[0] && V[0].pts.length > 1 && <path d={areaFor(V[0].pts)} fill="url(#hatch)" opacity="0.9" />}
         {V.map((s) => s.pts.length > 0 && (
           <path key={s.name} d={pathFor(s.pts)} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}

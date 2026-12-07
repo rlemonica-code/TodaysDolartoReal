@@ -21,3 +21,8 @@
 ## Dívida técnica
 - O contador é por aparelho (ADR-002).
 - As fontes vêm do Google Fonts. Sem internet, a página usa serifada e sans do sistema.
+
+## Reversão do visual (07/12/2026, 11:47)
+- A pedido do usuário, voltaram os componentes visuais de 8508e8a (Quote, Nomad, Chart, template). A lógica nova continua: cota e intervalo adaptativo, `ingest`/`latest`, avisos de chave e de cota, tratamento de 429/403 e histórico em cache.
+- A linha da cota fica abaixo do status no topo. O intraday ficou sem hachura e manteve o fio pontilhado até o valor.
+- A mesma QA de navegador passou em 9/9.

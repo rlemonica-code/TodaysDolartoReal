@@ -1,5 +1,7 @@
 # Spec: redesign "Cédula" + cota adaptativa
 
+> **Visual revertido em 07/12/2026 (11:47):** o usuário achou que o design anterior (placar preto/branco/vermelho) estava melhor. O design Cédula foi retirado; a parte de cota (ADR-002) continua valendo. O código da Cédula fica no commit e71dcae, caso seja retomado.
+
 Aprovado pelo usuário em 07/12/2026: direção "Cédula" e "Chave grátis + cota".
 
 ## Público e função
