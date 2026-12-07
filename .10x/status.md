@@ -16,6 +16,7 @@ Pedido em 07/12/2026: resolver a "fonte atrasada" e melhorar o design.
 - Se a cota real for de 100 mil (como diz a documentação), aumentar o limite em Ajustes.
 
 ## Histórico
+- alarme-queda (ADR-003): entregue em 07/12/2026. Queda do comercial vs fechamento de ontem, padrão R$ 0,10, aviso no painel aberto. Unidade 9/9, navegador 8/8.
 - fonte-unica (ADR-001): entregue em 07/12/2026.
 - cota-e-cedula (ADR-002 + spec Cédula): entregue em 07/12/2026.
 - 07/12/2026 11:47: visual Cédula revertido a pedido do usuário. Voltou o design anterior com a lógica nova (cota, aviso de chave, aviso de atraso). QA 9/9.

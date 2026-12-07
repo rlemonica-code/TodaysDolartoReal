@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { createRoot } from 'react-dom/client';
 import { SessionChart, marketState, toMin } from './session.jsx';
 import { planInterval, monthKey } from './budget.js';
+import { dropInfo, levelToFire, makeBeeper } from './alarm.js';
 
 const API = 'https://economia.awesomeapi.com.br/json';
 const SIGNUP = 'https://awesomeapi.com.br/auth/signup';
@@ -201,7 +202,7 @@ const THEMES = [{ k: 'auto', l: 'Auto' }, { k: 'light', l: 'Claro' }, { k: 'dark
 
 function App() {
   const [theme, setTheme] = useTheme();
-  const [cfg, setCfg] = useState(() => load('cfg2', { spread: 1.7, iof: 3.5, adj: 0, token: '', sec: 3, open: '09:00', close: '18:30', limit: 10000 }));
+  const [cfg, setCfg] = useState(() => load('cfg2', { spread: 1.7, iof: 3.5, adj: 0, token: '', sec: 3, open: '09:00', close: '18:30', limit: 10000, alarmOn: false, alarmDrop: '0,10' }));
   useEffect(() => save('cfg2', cfg), [cfg]);
   const setC = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
   const [usdS, setUsd] = useState(() => String(load('conv', { usd: 1000 }).usd));
@@ -251,6 +252,12 @@ function App() {
   const [now, setNow] = useState(Date.now());
   const [wake, setWake] = useState(false);
   const [cal, setCal] = useState('');
+  // ADR-003: alarme de queda
+  const [fired, setFired] = useState(() => load('alarm', { day: '', level: 0 }));
+  const [alert, setAlert] = useState(null);
+  const beeper = useRef(null);
+  if (!beeper.current) beeper.current = makeBeeper();
+  const baseTitle = useRef(document.title);
   const backoff = useRef(0), lock = useRef(null), tokRef = useRef(cfg.token), lastSeries = useRef(0), cfgRef = useRef(null);
   tokRef.current = cfg.token;
 
@@ -375,6 +382,44 @@ function App() {
   const fees = total != null ? total - base : null;
   const calibrate = () => { const v = toNum(cal); if (com && v > 1) { setC('adj', +((v / com.ask - 1) * 100).toFixed(4)); setCal(''); } };
   const staleOf = (q) => !!q && mkt.open && now - q.ts > 5 * 60e3;
+  const thr = Math.max(0.001, toNum(cfg.alarmDrop) || 0.1);
+  const info = dropInfo(com, thr);
+  const dayOf = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: TZ });
+  const notify = (title, body) => {
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body }); } catch (e) {}
+  };
+  const trigger = (a) => {
+    setAlert(a);
+    beeper.current.beep();
+    notify(`${a.test ? 'Teste: ' : ''}dólar caiu R$ ${num(a.drop, 2)} hoje`, `Comercial agora R$ ${num(a.ask)}; fechamento de ontem ${num(a.prev)}.`);
+  };
+  useEffect(() => {
+    if (!cfg.alarmOn || !com) return;
+    const lv = levelToFire({ info, qDay: dayOf(com.ts), today: today(), fired });
+    if (!lv) return;
+    const f = { day: today(), level: lv };
+    setFired(f); save('alarm', f);
+    trigger({ level: lv, drop: info.drop, prev: info.prev, ask: com.ask, ts: com.ts, test: false });
+  }, [com && com.ts, cfg.alarmOn, thr]);
+  useEffect(() => {
+    if (!alert) { document.title = baseTitle.current; return; }
+    document.title = `▼ Dólar caiu R$ ${num(alert.drop, 2)}`;
+    let n = 0;
+    const id = setInterval(() => { n += 1; if (n > 5) return clearInterval(id); beeper.current.beep(); }, 10000);
+    return () => clearInterval(id);
+  }, [alert]);
+  const toggleAlarm = () => {
+    beeper.current.unlock();
+    if (!cfg.alarmOn && 'Notification' in window && Notification.permission === 'default') {
+      try { const p = Notification.requestPermission(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    }
+    setC('alarmOn', !cfg.alarmOn);
+  };
+  const testAlarm = () => {
+    beeper.current.unlock();
+    const d = info ? info.drop : 0;
+    setTimeout(() => trigger({ level: 0, drop: Math.max(d, thr), prev: info ? info.prev : NaN, ask: com ? com.ask : NaN, ts: com ? com.ts : Date.now(), test: true }), 150);
+  };
   const lineOf = (pts, q) => (q ? addPts(pts.filter((p) => p.t <= q.ts), [{ t: q.ts, v: q.ask }]) : pts);
   const lineCom = useMemo(() => lineOf(intra.com, latest.com), [intra.com, latest.com]);
   const lineTur = useMemo(() => lineOf(intra.tur, latest.tur), [intra.tur, latest.tur]);
@@ -418,6 +463,15 @@ function App() {
         </div>
       </header>
 
+      {alert && (
+        <div className="alert" role="alert">
+          <div>
+            <b>{alert.test ? 'Teste do aviso: ' : ''}O dólar comercial caiu R$ {num(alert.drop)} hoje</b>
+            <span>Agora R$ {num(alert.ask)} na venda; fechamento de ontem {num(alert.prev)}. Leitura das {hms(alert.ts)}.</span>
+          </div>
+          <button className="btn" onClick={() => setAlert(null)}>Entendi</button>
+        </div>
+      )}
       <main>
         {st.s === 'err' && <div className="err">{st.msg}</div>}
         {plan.interval == null && plan.reason === 'quota' && (
@@ -436,6 +490,27 @@ function App() {
           <Quote cls="com" title="Dólar comercial" q={com} now={now} stale={staleOf(com)} note="Mercado interbancário. Base das contas globais como a Nomad." />
           <Quote cls="tur" title="Dólar turismo" q={tur} now={now} stale={staleOf(tur)} note="Referência para papel-moeda. Casas de câmbio cobram IOF e margem por cima." />
           <Nomad com={com} base={base} fees={fees} total={total} io={io} sp={sp} adj={adj} now={now} stale={staleOf(com)} />
+        </div>
+        <div className={'alarm' + (cfg.alarmOn ? ' on' : '')}>
+          <div className="al-txt">
+            <b>Alarme de queda {cfg.alarmOn ? 'ligado' : 'desligado'}</b>
+            <span>Avisa quando o comercial cair R$ {num(thr, 2)} em relação ao fechamento de ontem{info ? ` (${num(info.prev)})` : ''}{cfg.alarmOn ? ', e de novo a cada R$ ' + num(thr, 2) + ' a mais' : ''}.</span>
+            {info && (
+              <span>
+                Hoje: {info.drop > 0 ? `caiu R$ ${num(info.drop)}` : info.drop < 0 ? `subiu R$ ${num(-info.drop)}` : 'estável'}
+                {info.drop < thr ? `, faltam R$ ${num(thr - Math.max(0, info.drop))} para o aviso.` : `, próximo aviso em −R$ ${num(info.next, 2)}.`}
+              </span>
+            )}
+          </div>
+          <div className="ctrl">
+            <label className="thr">Queda de R$
+              <input className="inp" type="text" inputMode="decimal" value={cfg.alarmDrop} onChange={(e) => setC('alarmDrop', e.target.value)} aria-label="Queda em reais que dispara o alarme" />
+            </label>
+            <button className={'btn' + (cfg.alarmOn ? ' on' : '')} aria-pressed={cfg.alarmOn} onClick={toggleAlarm}>{cfg.alarmOn ? 'Desligar alarme' : 'Ligar alarme'}</button>
+            <button className="btn" onClick={testAlarm}>Testar aviso</button>
+          </div>
+          <div className="meter" aria-hidden="true"><i style={{ width: Math.max(0, Math.min(1, (info ? info.drop : 0) / thr)) * 100 + '%' }} /></div>
+          {cfg.alarmOn && <p className="al-note">O aviso só toca com o painel aberto na tela. No iPad, use "Manter tela ligada" e deixe o som ligado.</p>}
         </div>
         <p className="meta">Leituras nesta sessão: {st.n}{st.last ? ' · última às ' + hms(st.last) : ''} · fonte: AwesomeAPI</p>
 
