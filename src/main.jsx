@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SessionChart, marketState, toMin } from './session.jsx';
 
@@ -144,12 +144,18 @@ function Chart({ series, fmtX, fmtTip, empty, height, live, now }) {
   );
 }
 
-function Quote({ cls, title, q, note }) {
+const ageText = (ms) => (ms < 90e3 ? 'agora' : ms < 3600e3 ? `há ${Math.round(ms / 60e3)} min` : ms < 48 * 3600e3 ? `há ${Math.round(ms / 3600e3)} h` : `há ${Math.round(ms / 864e5)} dias`);
+function Age({ q, now, stale }) {
+  if (!q) return null;
+  return <span className={'age' + (stale ? ' stale' : '')}>{stale ? 'Fonte atrasada · ' : ''}dado das {hms(q.ts)} · {ageText(Math.max(0, now - q.ts))}</span>;
+}
+
+function Quote({ cls, title, q, note, now, stale }) {
   const c = q && q.pct > 0 ? 'up' : q && q.pct < 0 ? 'down' : '';
   return (
     <section className={'card ' + cls}>
-      <div className="lab"><span>{title}</span><small>{q ? 'às ' + hms(q.ts) : ''}</small></div>
-      <div className="kind">Venda</div>
+      <div className="lab"><span>{title}</span></div>
+      <div className="kind">Venda · <Age q={q} now={now} stale={stale} /></div>
       <div className={'big' + (q ? ' flash' : '')} key={q ? q.ts : 0}><span className="cur">R$</span>{num(q && q.ask)}</div>
       <div className={'chg ' + c}>
         {q ? `${q.pct > 0 ? '▲' : q.pct < 0 ? '▼' : '■'} ${num(Math.abs(q.pct), 2)}% · ${q.vari > 0 ? '+' : ''}${num(q.vari, 4)} no dia` : '—'}
@@ -164,11 +170,11 @@ function Quote({ cls, title, q, note }) {
   );
 }
 
-function Nomad({ com, base, fees, total, io, sp, adj }) {
+function Nomad({ com, base, fees, total, io, sp, adj, now, stale }) {
   return (
     <section className="card nom">
-      <div className="lab"><span>Nomad</span><small>{com ? 'às ' + hms(com.ts) : ''}</small></div>
-      <div className="kind">Estimado · total por dólar, com taxas</div>
+      <div className="lab"><span>Nomad</span></div>
+      <div className="kind">Total estimado com taxas · <Age q={com} now={now} stale={stale} /></div>
       <div className={'big' + (com ? ' flash' : '')} key={com ? com.ts : 0}><span className="cur">R$</span>{num(total)}</div>
       <div className="chg">{num(sp + io + (sp * io) / 100, 2)}% acima do dólar-base</div>
       <dl className="rows">
@@ -200,7 +206,13 @@ function App() {
   const [show, setShow] = useState(() => load('show', { s: 'com' }).s);
   useEffect(() => save('show', { s: show }), [show]);
 
-  const [live, setLive] = useState(null);
+  // ADR-001: fonte única. Toda resposta da API passa por ingest(); a UI lê `latest`.
+  const [latest, setLatest] = useState(() => {
+    const o = load('latest', { com: null, tur: null });
+    const ok = (q) => (q && isFinite(q.ask) && isFinite(q.ts) ? q : null);
+    return { com: ok(o.com), tur: ok(o.tur) };
+  });
+  useEffect(() => save('latest', latest), [latest]);
   const [intra, setIntra] = useState(() => {
     const keep = Date.now() - 8 * 864e5;
     const o = load('intra', { com: [], tur: [] });
@@ -225,14 +237,29 @@ function App() {
   const backoff = useRef(0), lock = useRef(null), tokRef = useRef(cfg.token);
   tokRef.current = cfg.token;
 
+  const ingest = useCallback((key, raw) => {
+    const lim = Date.now() + 2 * 60e3;
+    const qs = (Array.isArray(raw) ? raw : [raw]).filter(Boolean).map(parse)
+      .filter((q) => isFinite(q.ts) && q.ts > 0 && q.ts < lim && isFinite(q.ask) && q.ask > 0);
+    if (!qs.length) return;
+    const best = qs.reduce((a, b) => (b.ts > a.ts ? b : a));
+    setIntra((s) => ({ ...s, [key]: addPts(s[key], qs.map((q) => ({ t: q.ts, v: q.ask }))) }));
+    setLatest((l) => (!l[key] || best.ts >= l[key].ts ? { ...l, [key]: best } : l));
+  }, []);
+
+  const fetchShort = useCallback(async () => {
+    const r = await Promise.allSettled(['USD-BRL', 'USD-BRLT'].map((c) => getJSON(`${API}/${c}/2${tok(tokRef.current)}`)));
+    if (r[0].status === 'fulfilled') ingest('com', r[0].value);
+    if (r[1].status === 'fulfilled') ingest('tur', r[1].value);
+  }, []);
+
   const fetchLive = useCallback(async () => {
     try {
       const j = await getJSON(`${API}/last/USD-BRL,USD-BRLT${tok(tokRef.current)}`);
       if (!j || !j.USDBRL) throw new Error((j && j.message) || 'Resposta inesperada da API');
-      const com = parse(j.USDBRL), tur = j.USDBRLT ? parse(j.USDBRLT) : null;
       backoff.current = 0;
-      setLive((l) => ({ com, tur: tur || (l && l.tur) }));
-      setIntra((s) => ({ com: addPts(s.com, [{ t: com.ts, v: com.ask }]), tur: tur ? addPts(s.tur, [{ t: tur.ts, v: tur.ask }]) : s.tur }));
+      ingest('com', j.USDBRL);
+      if (j.USDBRLT) ingest('tur', j.USDBRLT);
       setSt((s) => ({ s: 'ok', msg: '', last: Date.now(), n: s.n + 1 }));
     } catch (e) {
       backoff.current = Math.min(60, Math.max(6, backoff.current * 2));
@@ -245,8 +272,8 @@ function App() {
     try {
       const n = tokRef.current ? 1500 : 100;
       const [a, b] = await Promise.all(['USD-BRL', 'USD-BRLT'].map((c) => getJSON(`${API}/${c}/${n}${tok(tokRef.current)}`)));
-      const m = (arr) => (Array.isArray(arr) ? arr : []).map((o) => ({ t: +o.timestamp * 1000, v: +(o.ask || o.bid) }));
-      setIntra((s) => ({ com: addPts(s.com, m(a)), tur: addPts(s.tur, m(b)) }));
+      ingest('com', a);
+      ingest('tur', b);
     } catch (e) {}
   }, []);
 
@@ -263,7 +290,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    fetchLive(); fetchIntra(); fetchDaily();
+    fetchLive(); fetchShort(); fetchIntra(); fetchDaily();
     const a = setInterval(() => { if (!document.hidden) fetchIntra(); }, 60 * 1000);
     const b = setInterval(() => { if (!document.hidden) fetchDaily(); }, 10 * 60 * 1000);
     return () => { clearInterval(a); clearInterval(b); };
@@ -271,7 +298,7 @@ function App() {
 
   useEffect(() => {
     if (paused) return;
-    let n = cfg.sec, busy = false;
+    let n = cfg.sec, busy = false, cyc = 0;
     setLeft(n);
     const id = setInterval(() => {
       if (document.hidden) return;
@@ -280,7 +307,9 @@ function App() {
       n -= 1;
       if (n <= 0) {
         busy = true;
-        fetchLive().finally(() => { busy = false; n = Math.max(cfg.sec, backoff.current); setLeft(n); });
+        cyc += 1;
+        const extra = cyc % Math.max(1, Math.round(12 / cfg.sec)) === 0 ? fetchShort() : null;
+        Promise.allSettled([fetchLive(), extra]).finally(() => { busy = false; n = Math.max(cfg.sec, backoff.current); setLeft(n); });
       } else setLeft(n);
     }, 1000);
     const vis = () => { if (!document.hidden) { n = 1; fetchIntra(); } };
@@ -297,7 +326,7 @@ function App() {
     } catch (e) { setWake(false); }
   };
 
-  const com = live && live.com, tur = live && live.tur;
+  const com = latest.com, tur = latest.tur;
   const sp = +toNum(cfg.spread) || 0, io = +toNum(cfg.iof) || 0, adj = +cfg.adj || 0;
   const base = com ? com.ask * (1 + adj / 100) : null;
   const total = base != null ? base * (1 + io / 100) * (1 + sp / 100) : null;
@@ -307,6 +336,11 @@ function App() {
 
   const oMin = toMin(cfg.open, 540), cMin = toMin(cfg.close, 1110);
   const mkt = marketState(now, oMin, cMin);
+  const staleOf = (q) => !!q && mkt.open && now - q.ts > 5 * 60e3;
+  // O gráfico termina exatamente na leitura dos cards (ADR-001).
+  const lineOf = (pts, q) => (q ? addPts(pts.filter((p) => p.t <= q.ts), [{ t: q.ts, v: q.ask }]) : pts);
+  const lineCom = useMemo(() => lineOf(intra.com, latest.com), [intra.com, latest.com]);
+  const lineTur = useMemo(() => lineOf(intra.tur, latest.tur), [intra.tur, latest.tur]);
   const isLive = !paused && st.s === 'ok';
 
   const opts = [{ n: 'Comercial', k: 'c', v: com && com.ask }, { n: 'Turismo', k: 't', v: tur && tur.ask }, { n: 'Nomad (com taxas)', k: 'n', v: total }];
@@ -339,9 +373,9 @@ function App() {
       <main>
         {st.s === 'err' && <div className="err">{st.msg}</div>}
         <div className="kpis">
-          <Quote cls="com" title="Dólar comercial" q={com} note="Mercado interbancário. Base das contas globais como a Nomad." />
-          <Quote cls="tur" title="Dólar turismo" q={tur} note="Referência para papel-moeda. Casas de câmbio cobram IOF e margem por cima." />
-          <Nomad com={com} base={base} fees={fees} total={total} io={io} sp={sp} adj={adj} />
+          <Quote cls="com" title="Dólar comercial" q={com} now={now} stale={staleOf(com)} note="Mercado interbancário. Base das contas globais como a Nomad." />
+          <Quote cls="tur" title="Dólar turismo" q={tur} now={now} stale={staleOf(tur)} note="Referência para papel-moeda. Casas de câmbio cobram IOF e margem por cima." />
+          <Nomad com={com} base={base} fees={fees} total={total} io={io} sp={sp} adj={adj} now={now} stale={staleOf(com)} />
         </div>
         <p className="meta">Leituras nesta sessão: {st.n}{st.last ? ' · última às ' + hms(st.last) : ''} · fonte: AwesomeAPI</p>
 
@@ -370,7 +404,7 @@ function App() {
           </div>
           <SessionChart height={360} live={isLive} now={now} open={oMin} close={cMin} range={range}
             empty={mkt.open ? 'Carregando o intraday…' : 'Sem leituras de pregão guardadas ainda. O gráfico enche a partir da próxima abertura.'}
-            series={[{ k: 'com', name: 'Com.', color: 'var(--ink)', pts: intra.com }, { k: 'tur', name: 'Tur.', color: 'var(--red)', pts: intra.tur }].filter((x) => show === 'both' || x.k === show)} />
+            series={[{ k: 'com', name: 'Com.', color: 'var(--ink)', pts: lineCom }, { k: 'tur', name: 'Tur.', color: 'var(--red)', pts: lineTur }].filter((x) => show === 'both' || x.k === show)} />
           <p className="meta">Só horário de pregão ({cfg.open}–{cfg.close}, seg a sex, horário de Brasília): noites e fins de semana ficam fora do eixo. {cfg.token ? 'Atualiza a cada leitura.' : 'Sem chave, a API muda o valor 1 vez por minuto.'} As leituras ficam guardadas neste aparelho por 8 dias.</p>
         </section>
 

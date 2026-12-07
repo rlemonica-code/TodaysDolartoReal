@@ -1,7 +1,7 @@
 # Handoff
 
-**De:** Architect → **Para:** SDE
+**Último papel:** QA → entrega concluída.
 
-Implementar ADR-001 em `src/main.jsx`. Todo dado passa por `ingest()`, e a UI lê `latest`. Testar com mocks em que `last`, a série curta e a série longa devolvem timestamps diferentes: os cards devem mostrar o mais novo e coincidir com o último ponto do gráfico.
-
-Build: `node build.mjs` gera `index.html` (React embutido). Testes visuais: `/home/claude/test/shot*.py` (Playwright com rotas simuladas).
+- ADR-001 implementado e publicado no GitHub Pages (https://rlemonica-code.github.io/TodaysDolartoReal/).
+- Se o usuário voltar a ver números atrasados: confira o "dado das HH:MM · há N min" do card. Se estiver laranja, todos os endpoints da API estão em cache, e a saída é a chave da AwesomeAPI em Ajustes.
+- Build: `node build.mjs`. Nunca editar `index.html` à mão: ele é gerado a partir de `src/`.

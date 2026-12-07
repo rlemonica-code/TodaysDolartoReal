@@ -22,9 +22,9 @@ try{var m=JSON.parse(localStorage.getItem('dolar.theme')||'{}').m;if(m==='light'
    PICTURE: três cotações gigantes e o gráfico intraday ao vivo logo abaixo.
    COLOUR and TYPE: branco/preto, vermelho sinal só no turismo e no "ao vivo"; Archivo larga 800.
    LAYOUT: régua grossa no topo, grade de 3 cotações que vira coluna no celular, gráfico em largura total. */
-:root{--bg:#ffffff;--ink:#0b0b0b;--mute:#616161;--line:#e2e2e2;--soft:#f3f3f3;--red:#e4002b;--green:#0a7d32;--flash:#fff1b8;--warn:#fff1e0;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0e0e;--ink:#f2f2f2;--mute:#a0a0a0;--line:#2b2b2b;--soft:#191919;--red:#ff3b5c;--green:#40d27a;--flash:#3d3300;--warn:#2b1d00;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0e0e0e;--ink:#f2f2f2;--mute:#a0a0a0;--line:#2b2b2b;--soft:#191919;--red:#ff3b5c;--green:#40d27a;--flash:#3d3300;--warn:#2b1d00;color-scheme:dark}
+:root{--bg:#ffffff;--ink:#0b0b0b;--mute:#616161;--line:#e2e2e2;--soft:#f3f3f3;--red:#e4002b;--green:#0a7d32;--flash:#fff1b8;--warn:#fff1e0;--late:#a85d00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e0e0e;--ink:#f2f2f2;--mute:#a0a0a0;--line:#2b2b2b;--soft:#191919;--red:#ff3b5c;--green:#40d27a;--flash:#3d3300;--warn:#2b1d00;--late:#ffb547;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e0e0e;--ink:#f2f2f2;--mute:#a0a0a0;--line:#2b2b2b;--soft:#191919;--red:#ff3b5c;--green:#40d27a;--flash:#3d3300;--warn:#2b1d00;--late:#ffb547;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,-apple-system,system-ui,sans-serif;overflow-x:hidden}
@@ -54,6 +54,7 @@ button,input{font:inherit;color:inherit}
 .lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:800;font-size:17px}
 .lab small{font-weight:400;color:var(--mute);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kind{font-size:13px;color:var(--mute);margin-top:4px}
+.age{font-variant-numeric:tabular-nums}.age.stale{color:var(--late);font-weight:700}
 .big{font-size:clamp(34px,21cqi,84px);line-height:1;font-weight:800;font-stretch:112%;letter-spacing:-.02em;margin:4px 0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @supports not (font-size:1cqi){.big{font-size:clamp(34px,5.4vw,80px)}}
 .big .cur{font-size:.34em;font-weight:600;margin-right:.15em;vertical-align:.95em;letter-spacing:0}
