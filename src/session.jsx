@@ -27,11 +27,11 @@ const clock = (m) => { const h = Math.floor(m / 60), mm = Math.floor(m % 60); re
 
 export function marketState(now, open, close) {
   const s = spTime(now);
-  if (isWeekday(s.wd) && s.min >= open && s.min <= close) return { open: true, text: `Mercado aberto · fecha às ${clock(close)}` };
+  if (isWeekday(s.wd) && s.min >= open && s.min <= close) return { open: true, text: `Pregão aberto até ${clock(close)}` };
   let next = 'amanhã';
   if (isWeekday(s.wd) && s.min < open) next = 'hoje';
   else if (s.wd === 'sex' || s.wd === 'sáb') next = 'segunda';
-  return { open: false, text: `Mercado fechado · abre ${next} às ${clock(open)}` };
+  return { open: false, text: `Pregão fechado. Abre ${next} às ${clock(open)}.` };
 }
 
 function useWidth(ref) {
@@ -122,7 +122,15 @@ export function SessionChart({ series, open, close, range, live, now, height, em
     for (const q of pts) { d += (last && last.sp.day === q.sp.day ? 'L' : 'M') + X(q.x).toFixed(1) + ' ' + Y(q.v).toFixed(1); last = q; }
     return d;
   };
-  const ends = V.map((s, i) => { const p = ext[i] || s.pts[s.pts.length - 1]; return p ? { y: Y(p.v), v: p.v, c: s.color } : null; })
+  const areaFor = (pts) => {
+    const base = (h - PB).toFixed(1);
+    let d = '', seg = [];
+    const flush = () => { if (seg.length > 1) d += 'M' + X(seg[0].x).toFixed(1) + ' ' + base + seg.map((q) => 'L' + X(q.x).toFixed(1) + ' ' + Y(q.v).toFixed(1)).join('') + 'L' + X(seg[seg.length - 1].x).toFixed(1) + ' ' + base + 'Z'; seg = []; };
+    for (const q of pts) { if (seg.length && seg[seg.length - 1].sp.day !== q.sp.day) flush(); seg.push(q); }
+    flush();
+    return d;
+  };
+  const ends = V.map((s, i) => { const p = ext[i] || s.pts[s.pts.length - 1]; return p ? { y: Y(p.v), yr: Y(p.v), x: X(p.x), v: p.v, c: s.color } : null; })
     .filter(Boolean).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 18) ends[i].y = ends[i - 1].y + 18;
 
@@ -143,6 +151,11 @@ export function SessionChart({ series, open, close, range, live, now, height, em
   return (
     <div className="fig" style={{ height: h }} ref={box} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHov(null)}>
       <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Gráfico intraday por pregão">
+        <defs>
+          <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="5" stroke="var(--guil)" strokeWidth="1.2" />
+          </pattern>
+        </defs>
         {dayInfo.map((di, k) => (
           <g key={di.d}>
             {k % 2 === 1 && <rect x={X(di.a)} y={PT - 22} width={X(di.b) - X(di.a)} height={h - PT - PB + 22} fill="var(--soft)" />}
@@ -150,7 +163,7 @@ export function SessionChart({ series, open, close, range, live, now, height, em
             {X(di.b) - X(di.a) > 36 && (
               <text x={X(di.a) + 5} y={PT - 8} fontSize={X(di.b) - X(di.a) > 80 ? 12 : 11} fontWeight="700" fill="var(--ink)">
                 {X(di.b) - X(di.a) > 80 ? di.label : di.label.split(' ').pop()}
-                {X(di.b) - X(di.a) > 190 && range !== 'm60' && range !== 'm180' ? ` · ${clock(open)}–${clock(close)}` : ''}
+                {X(di.b) - X(di.a) > 190 && range !== 'm60' && range !== 'm180' ? `, ${clock(open)} às ${clock(close)}` : ''}
               </text>
             )}
           </g>
@@ -167,6 +180,7 @@ export function SessionChart({ series, open, close, range, live, now, height, em
             <text x={X(t.x)} y={h - 9} fontSize="12" fill="var(--mute)" textAnchor="middle">{step >= 60 ? `${Math.floor(t.m / 60)}h` : clock(t.m)}</text>
           </g>
         ))}
+        {V[0] && V[0].pts.length > 1 && <path d={areaFor(V[0].pts)} fill="url(#hatch)" opacity="0.9" />}
         {V.map((s) => s.pts.length > 0 && (
           <path key={s.name} d={pathFor(s.pts)} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
@@ -178,6 +192,9 @@ export function SessionChart({ series, open, close, range, live, now, height, em
             {live && nowOpen && <circle className="ring" cx={X(p.x)} cy={Y(p.v)} r="5" fill={s.color} />}
             <circle cx={X(p.x)} cy={Y(p.v)} r="4.5" fill={s.color} stroke="var(--bg)" strokeWidth="2" />
           </g>); })}
+        {ends.map((e, i) => w - PR - e.x > 24 && (
+          <line key={'pl' + i} x1={e.x + 8} x2={w - PR + 4} y1={e.yr} y2={e.y} stroke={e.c} strokeWidth="1" strokeDasharray="1 4" strokeLinecap="round" opacity="0.7" />
+        ))}
         {ends.map((e, i) => (
           <text key={i} x={w - PR + 10} y={e.y + 4} fontSize="13" fontWeight="700" fill={e.c}>{num(e.v, 3)}</text>
         ))}
@@ -188,7 +205,7 @@ export function SessionChart({ series, open, close, range, live, now, height, em
       </svg>
       {hov && (
         <div className="tip" style={{ left: hov.px, top: 34 }}>
-          {hov.sp.wd} {hov.sp.dm} · {clock(hov.sp.min)} · {hov.vals.filter((v) => isFinite(v.v)).map((v) => v.n + ' ' + num(v.v, 4)).join(' · ')}
+          {hov.sp.wd} {hov.sp.dm}, {clock(hov.sp.min)}: {hov.vals.filter((v) => isFinite(v.v)).map((v) => v.n + ' ' + num(v.v, 4)).join(', ')}
         </div>
       )}
     </div>

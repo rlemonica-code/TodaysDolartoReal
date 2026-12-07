@@ -7,18 +7,14 @@ Pedido em 07/12/2026: resolver a "fonte atrasada" e melhorar o design.
 |---|---|
 | Brainstorm / aprovação | Concluído: "Chave grátis + cota" e design "Cédula" |
 | Design (ADR-002, spec) | Concluído |
-| Implementação | Em andamento |
-| Verificação (QA) | Pendente |
-| Entrega | Pendente |
+| Implementação | Concluído |
+| Verificação (QA) | Concluído: unidade 8/8, navegador 9/9 |
+| Entrega | Publicado no GitHub Pages |
 
-## Tarefas
-- [ ] Contador mensal + intervalo adaptativo (ADR-002)
-- [ ] Remover série curta extra; histórico diário em cache por dia
-- [ ] Tratamento de cota esgotada (429/403)
-- [ ] Redesign Cédula: tokens, fontes, nota principal com guilloché, notas menores, carimbo de atraso
-- [ ] Gráficos com hachura; textos sem "·"
-- [ ] QA: tamanhos iPad/iPhone, claro/escuro, cenários de cota
-- [ ] Publicar
+## Pendente com o usuário
+- Criar a chave gratuita em awesomeapi.com.br e colar em Ajustes (some o aviso e o cache).
+- Se a cota real for de 100 mil (como diz a documentação), aumentar o limite em Ajustes.
 
 ## Histórico
 - fonte-unica (ADR-001): entregue em 07/12/2026.
+- cota-e-cedula (ADR-002 + spec Cédula): entregue em 07/12/2026.

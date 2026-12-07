@@ -1,7 +1,8 @@
 # Handoff
 
-**Último papel:** QA → entrega concluída.
+**Último papel:** QA → entrega concluída (cota-e-cedula).
 
-- ADR-001 implementado e publicado no GitHub Pages (https://rlemonica-code.github.io/TodaysDolartoReal/).
-- Se o usuário voltar a ver números atrasados: confira o "dado das HH:MM · há N min" do card. Se estiver laranja, todos os endpoints da API estão em cache, e a saída é a chave da AwesomeAPI em Ajustes.
-- Build: `node build.mjs`. Nunca editar `index.html` à mão: ele é gerado a partir de `src/`.
+- Os dados seguem a ADR-001 (fonte única) e a ADR-002 (cota mensal e intervalo adaptativo). O design segue `.10x/specs/2026-12-07-cedula-design.md`.
+- Se o usuário reclamar de atraso: veja a barra do topo ("Cota da API: X de Y, uma leitura a cada N s") e o carimbo nas notas. Sem chave, o cache explica o atraso; com chave, confira se o limite em Ajustes bate com o plano.
+- Build: `node build.mjs`. Nunca editar `index.html` à mão.
+- Testes: `budget.js` tem testes de unidade (ver qa/cota-e-cedula.md). Os testes de navegador usam Playwright com a API simulada.
