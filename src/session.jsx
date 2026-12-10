@@ -205,3 +205,15 @@ export function SessionChart({ series, open, close, range, live, now, height, em
     </div>
   );
 }
+
+// ADR-004: último pregão (seg–sex) já encerrado há pelo menos `grace` minutos. Devolve 'AAAA-MM-DD'.
+export function lastClosedSession(now, open, close, grace = 2) {
+  const s = spTime(now);
+  if (isWeekday(s.wd) && s.min >= close + grace) return s.day;
+  const noon = Date.parse(s.day + 'T12:00:00-03:00');
+  for (let k = 1; k <= 7; k++) {
+    const d = spTime(noon - k * 864e5);
+    if (isWeekday(d.wd)) return d.day;
+  }
+  return null;
+}

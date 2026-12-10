@@ -16,6 +16,7 @@ Pedido em 07/12/2026: resolver a "fonte atrasada" e melhorar o design.
 - Se a cota real for de 100 mil (como diz a documentação), aumentar o limite em Ajustes.
 
 ## Histórico
+- sync-fechamento (ADR-004): entregue em 10/12/2026. Uma sincronização completa por pregão, às 18:32 ou na próxima abertura do painel. Unidade 6/6, navegador 9/9.
 - alarme-queda (ADR-003): entregue em 07/12/2026. Queda do comercial vs fechamento de ontem, padrão R$ 0,10, aviso no painel aberto. Unidade 9/9, navegador 8/8.
 - fonte-unica (ADR-001): entregue em 07/12/2026.
 - cota-e-cedula (ADR-002 + spec Cédula): entregue em 07/12/2026.

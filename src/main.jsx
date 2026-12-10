@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SessionChart, marketState, toMin } from './session.jsx';
+import { SessionChart, marketState, toMin, lastClosedSession } from './session.jsx';
 import { planInterval, monthKey } from './budget.js';
 import { dropInfo, levelToFire, makeBeeper } from './alarm.js';
 
@@ -315,18 +315,49 @@ function App() {
     } catch (e) {}
   }, []);
 
+  // ADR-004: sincronização única no fechamento do pregão (série do dia inteiro + última cotação + histórico).
+  const [closeSync, setCloseSync] = useState(() => load('closesync', { day: '', at: 0 }));
+  const syncing = useRef(false), syncRetry = useRef(0);
+  const doCloseSync = useCallback(async (day) => {
+    if (syncing.current || Date.now() < syncRetry.current) return;
+    syncing.current = true;
+    try {
+      const ymd = day.replace(/-/g, '');
+      const t = (tokRef.current || '').trim();
+      const n = t ? 1500 : 100;
+      const qs = `?start_date=${ymd}&end_date=${ymd}` + (t ? '&token=' + encodeURIComponent(t) : '');
+      const [r] = await Promise.all([
+        Promise.allSettled(['USD-BRL', 'USD-BRLT'].map((c) => call(`${API}/${c}/${n}${qs}`))),
+        fetchLive(),
+        fetchDaily(),
+      ]);
+      if (r[0].status === 'fulfilled' && Array.isArray(r[0].value)) {
+        ingest('com', r[0].value);
+        if (r[1].status === 'fulfilled') ingest('tur', r[1].value);
+        const done = { day, at: Date.now() };
+        setCloseSync(done); save('closesync', done);
+      } else {
+        syncRetry.current = Date.now() + 5 * 60e3;
+        if (r[0].status === 'rejected') onApiError(r[0].reason);
+      }
+    } finally { syncing.current = false; }
+  }, []);
+
   const oMin = toMin(cfg.open, 540), cMin = toMin(cfg.close, 1110);
   const mkt = marketState(now, oMin, cMin);
   const limit = Math.max(100, toNum(cfg.limit) || 10000);
   const plan = planInterval({ now, open: oMin, close: cMin, used: usage.n, limit, minSec: Math.max(3, +cfg.sec || 3) });
   const blocked = blockedUntil > now;
-  cfgRef.current = { plan, open: mkt.open, blocked };
+  const closeTarget = lastClosedSession(now, oMin, cMin);
+  cfgRef.current = { plan, open: mkt.open, blocked, closeTarget, closeDone: closeSync.day };
 
   useEffect(() => {
-    fetchLive();
     const m0 = marketState(Date.now(), oMin, cMin);
-    if (m0.open || !intra.com.length) fetchIntra();
-    if (!daily || daily.day !== today()) fetchDaily();
+    // Se falta sincronizar o último fechamento, a sincronização (ADR-004) já busca tudo no 1º ciclo.
+    const needSync = lastClosedSession(Date.now(), oMin, cMin) !== closeSync.day;
+    if (!needSync) fetchLive();
+    if (m0.open || (!needSync && !intra.com.length)) fetchIntra();
+    if (!needSync && (!daily || daily.day !== today())) fetchDaily();
   }, []);
 
   // Leituras automáticas: só com o pregão aberto, a aba visível e cota disponível (ADR-002).
@@ -337,6 +368,8 @@ function App() {
       if (document.hidden) return;
       setNow(Date.now());
       if (busy) return;
+      const c0 = cfgRef.current;
+      if (c0.closeTarget && c0.closeTarget !== c0.closeDone && !c0.blocked) doCloseSync(c0.closeTarget);
       const c = cfgRef.current;
       if (!c.open || c.plan.interval == null || c.blocked) { n = null; setLeft(null); return; }
       if (n == null) n = Math.max(c.plan.interval, backoff.current);
@@ -450,7 +483,7 @@ function App() {
             <div className="status" aria-live="polite">
               <span className={'dot ' + dotCls} />
               <span>{status}</span>
-              <p className="quota">Cota da API: {int(usage.n)} de {int(limit)} neste mês{plan.interval != null && mkt.open && !paused ? `, uma leitura a cada ${plan.interval} s` : ''}</p>
+              <p className="quota">Cota da API: {int(usage.n)} de {int(limit)} neste mês{plan.interval != null && mkt.open && !paused ? `, uma leitura a cada ${plan.interval} s` : ''}{!mkt.open && closeSync.day ? ` · dados do pregão de ${closeSync.day.slice(8, 10)}/${closeSync.day.slice(5, 7)} completos (sincronizado às ${hm(closeSync.at)})` : ''}</p>
             </div>
             <button className={'btn' + (paused ? ' on' : '')} onClick={() => setPaused((p) => !p)}>{paused ? 'Retomar' : 'Pausar'}</button>
             <button className={'btn' + (wake ? ' on' : '')} onClick={toggleWake}>{wake ? 'Tela sempre ligada' : 'Manter tela ligada'}</button>
