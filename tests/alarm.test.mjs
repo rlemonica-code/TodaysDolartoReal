@@ -1,0 +1,15 @@
+import { dropInfo, levelToFire } from '/tmp/alarm.bundle.mjs';
+let f = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) f++; };
+const q = (bid, vari) => ({ bid, vari, ask: bid + 0.001, ts: 0 });
+const T = '2026-12-07';
+ok(levelToFire({ info: dropInfo(q(5.6259, -0.0555), 0.10), qDay: T, today: T, fired: {} }) === 0, 'caiu 0,0555: não avisa');
+ok(levelToFire({ info: dropInfo(q(5.5814, -0.10), 0.10), qDay: T, today: T, fired: {} }) === 1, 'caiu exatamente 0,10: avisa (nível 1)');
+ok(levelToFire({ info: dropInfo(q(5.57, -0.1114), 0.10), qDay: T, today: T, fired: { day: T, level: 1 } }) === 0, 'já avisou nível 1 hoje: não repete');
+ok(levelToFire({ info: dropInfo(q(5.48, -0.2014), 0.10), qDay: T, today: T, fired: { day: T, level: 1 } }) === 2, 'caiu 0,20: avisa de novo (nível 2)');
+ok(levelToFire({ info: dropInfo(q(5.57, -0.12), 0.10), qDay: T, today: T, fired: { day: '2026-12-04', level: 3 } }) === 1, 'aviso de outro dia não bloqueia hoje');
+ok(levelToFire({ info: dropInfo(q(5.57, -0.12), 0.10), qDay: '2026-12-04', today: T, fired: {} }) === 0, 'leitura de sexta não dispara segunda');
+ok(levelToFire({ info: dropInfo(q(5.79, 0.12), 0.10), qDay: T, today: T, fired: {} }) === 0, 'subiu 0,12: não avisa');
+const i = dropInfo(q(5.5814, -0.10), 0.10);
+ok(Math.abs(i.prev - 5.6814) < 1e-9, 'fechamento de ontem = compra − variação: ' + i.prev.toFixed(4));
+ok(levelToFire({ info: dropInfo(q(5.63, -0.05), 0.05), qDay: T, today: T, fired: {} }) === 1, 'limiar configurável 0,05');
+process.exit(f ? 1 : 0);
