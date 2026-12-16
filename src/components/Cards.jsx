@@ -3,7 +3,7 @@ import { num, hms, ageText } from '../lib/format.js';
 
 export function Age({ q, now, stale }) {
   if (!q) return null;
-  return <span className={'age' + (stale ? ' stale' : '')}>{stale ? 'Fonte atrasada · ' : ''}dado das {hms(q.ts)} · {ageText(Math.max(0, now - q.ts))}</span>;
+  return <span className={'age' + (stale ? ' stale' : '')}>{stale ? 'Fonte atrasada · ' : ''}dado das {hms(q.ts)} · {ageText(Math.max(0, now - q.ts))}{q.src === 'uol' ? ' · fonte: UOL' : ''}</span>;
 }
 
 export function Quote({ cls, title, q, note, now, stale }) {

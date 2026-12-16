@@ -16,6 +16,7 @@ Pedido em 07/12/2026: resolver a "fonte atrasada" e melhorar o design.
 - Se a cota real for de 100 mil (como diz a documentação), aumentar o limite em Ajustes.
 
 ## Histórico
+- reserva-uol (ADR-006): entregue em 16/12/2026. UOL por JSONP quando a AwesomeAPI falha, trava (>5 min no pregão) ou fica sem cota; não gasta cota; AwesomeAPI testada a cada 10 min. Testes: unidade 4/4; navegador 9/9 (+ regressão 9/9, 8/8, 3/3, 10/10).
 - regra-dia-todo (ADR-005): entregue em 16/12/2026. Leituras em todas as fases do dia útil, gráfico com bordas flexíveis, sync às 19:32, front em módulos. Testes: fases 15/15; navegador 9/9, 8/8, 3/3, 10/10.
 - sync-fechamento (ADR-004): entregue em 10/12/2026. Uma sincronização completa por pregão, às 18:32 ou na próxima abertura do painel. Unidade 6/6, navegador 9/9.
 - alarme-queda (ADR-003): entregue em 07/12/2026. Queda do comercial vs fechamento de ontem, padrão R$ 0,10, aviso no painel aberto. Unidade 9/9, navegador 8/8.

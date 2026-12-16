@@ -15,12 +15,12 @@ export async function getJSON(url) {
   const t = setTimeout(() => c.abort(), 8000);
   try {
     const r = await fetch(url, { signal: c.signal, cache: 'no-store' });
-    if (!r.ok) throw new ApiError('A API respondeu ' + r.status, r.status);
+    if (!r.ok) throw new ApiError('A AwesomeAPI respondeu ' + r.status, r.status);
     return await r.json();
   } finally { clearTimeout(t); }
 }
 
-export const parse = (o) => ({ bid: +o.bid, ask: +o.ask, high: +o.high, low: +o.low, pct: +o.pctChange, vari: +o.varBid, ts: +o.timestamp * 1000 });
+export const parse = (o) => ({ bid: +o.bid, ask: +o.ask, high: +o.high, low: +o.low, pct: +o.pctChange, vari: +o.varBid, ts: +o.timestamp * 1000, src: 'awesome' });
 
 export const addPts = (a, b) => {
   const m = new Map(a.map((p) => [p.t, p]));

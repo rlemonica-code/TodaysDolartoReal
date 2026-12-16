@@ -6,21 +6,23 @@ const wait = (s) => (s == null ? '' : s < 90 ? `${s} s` : `${Math.ceil(s / 60)} 
 
 // Estado das leituras num só lugar: fase do dia, idade do dado, próxima leitura e cota.
 export function StatusPanel({ data, paused, setPaused, wake, toggleWake, theme, setTheme, limit }) {
-  const { phase, st, blocked, blockedUntil, left, now, usage, interval, quotaOut, latest, closeSync } = data;
+  const { phase, st, blocked, blockedUntil, left, now, usage, interval, quotaOut, latest, closeSync, fb, fbReason, uol } = data;
   const com = latest.com;
   let title, dot;
   if (paused) { title = 'Leituras pausadas'; dot = ''; }
+  else if (fb && uol.s !== 'err') { title = phase.k === 'session' ? 'Ao vivo pela UOL (reserva)' : 'Usando a UOL (reserva)'; dot = phase.k === 'session' ? 'ok' : 'slow'; }
   else if (blocked) { title = `API bloqueada até ${hm(blockedUntil)}`; dot = 'err'; }
   else if (st.s === 'err') { title = 'A API não respondeu'; dot = 'err'; }
   else if (quotaOut) { title = 'Cota do mês no fim'; dot = 'err'; }
   else if (phase.k === 'session') { title = 'Ao vivo'; dot = 'ok'; }
   else if (phase.k === 'weekend') { title = 'Câmbio parado'; dot = ''; }
   else { title = 'Fora do pregão'; dot = 'slow'; }
-  const next = !paused && interval != null && left != null ? `próxima leitura em ${wait(left)}` : '';
+  const next = !paused && fb ? '' : !paused && interval != null && left != null ? `próxima leitura em ${wait(left)}` : '';
   return (
     <div className="statusbox" aria-live="polite">
       <p className="st-main"><span className={'dot ' + dot} /><b>{title}</b>{next && <span>, {next}</span>}</p>
       <p className="st-sub">{phase.text}</p>
+      {fb && <p className="st-sub st-fb">Reserva ativa: {fbReason}. A UOL é lida a cada {phase.k === 'session' ? '30 s' : '1 min'} sem gastar a cota; a AwesomeAPI é testada de novo a cada 10 min.{uol.s === 'err' ? ` A UOL também falhou (${uol.msg}).` : ''}</p>}
       <p className="st-sub">
         {com ? `Último dado: ${hms(com.ts)} (${ageText(Math.max(0, now - com.ts))}). ` : 'Aguardando o primeiro dado. '}
         Cota: {int(usage.n)} de {int(limit)} neste mês.

@@ -4,6 +4,7 @@ import { load, save } from '../lib/storage.js';
 import { dm, hm, today } from '../lib/format.js';
 import { phaseAt, lastClosedSession, EDGE } from '../lib/schedule.js';
 import { planInterval, monthKey } from '../budget.js';
+import { fetchUolCommercial, fetchUolTourism } from '../lib/uol.js';
 
 const DAY = 864e5;
 const keepFrom = () => Date.now() - 8 * DAY;
@@ -67,15 +68,18 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     setSt((s) => ({ ...s, s: 'err', msg: `${m} Nova tentativa em ${backoff.current} s.` }));
   }, []);
 
-  const ingest = useCallback((key, raw) => {
+  // Ponto único de entrada (ADR-001). Aceita cotações já normalizadas de qualquer fonte.
+  const [awesomeTs, setAwesomeTs] = useState(() => load('awts', { t: 0 }).t);
+  const ingestQ = useCallback((key, quotes) => {
     const lim = Date.now() + 2 * 60e3;
-    const qs = (Array.isArray(raw) ? raw : [raw]).filter(Boolean).map(parse)
-      .filter((q) => isFinite(q.ts) && q.ts > 0 && q.ts < lim && isFinite(q.ask) && q.ask > 0);
+    const qs = quotes.filter((q) => q && isFinite(q.ts) && q.ts > 0 && q.ts < lim && isFinite(q.ask) && q.ask > 0);
     if (!qs.length) return;
     const best = qs.reduce((a, b) => (b.ts > a.ts ? b : a));
     setIntra((s) => ({ ...s, [key]: addPts(s[key], qs.map((q) => ({ t: q.ts, v: q.ask }))) }));
     setLatest((l) => (!l[key] || best.ts >= l[key].ts ? { ...l, [key]: best } : l));
+    if (key === 'com' && best.src === 'awesome') setAwesomeTs((t) => { const n = Math.max(t, best.ts); save('awts', { t: n }); return n; });
   }, []);
+  const ingest = useCallback((key, raw) => ingestQ(key, (Array.isArray(raw) ? raw : [raw]).filter(Boolean).map(parse)), []);
 
   // Comercial e turismo na mesma chamada: mesmo instante, mesmo cache.
   const fetchLive = useCallback(async () => {
@@ -127,9 +131,41 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
   const plan = planInterval({ now, open, close, used: usage.n, limit, minSec });
   const blocked = blockedUntil > now;
   const quotaOut = plan.reason === 'quota';
-  const interval = quotaOut ? null : phase.k === 'session' ? plan.interval : phase.every;
+
+  // ADR-006: a AwesomeAPI "travou"? Então a UOL entra como reserva, sem gastar a cota.
+  const awAge = awesomeTs ? now - awesomeTs : Infinity;
+  const staleLimit = phase.k === 'session' ? 5 * 60e3 : (phase.k === 'pre' || phase.k === 'after') ? 45 * 60e3 : Infinity;
+  const fbReason = phase.k === 'weekend' ? null
+    : quotaOut ? 'a cota da AwesomeAPI acabou'
+    : blocked ? 'a AwesomeAPI bloqueou as leituras'
+    : st.s === 'err' ? 'a AwesomeAPI não respondeu'
+    : st.s === 'ok' && awAge > staleLimit ? `o último dado da AwesomeAPI tem ${Math.round(awAge / 60e3)} min`
+    : null;
+  const fb = !paused && !!fbReason;
+  const base = quotaOut ? null : phase.k === 'session' ? plan.interval : phase.every;
+  const interval = base == null ? null : fb ? Math.max(base, 600) : base;
   const closeTarget = lastClosedSession(now, open, close, EDGE + 2);
-  ctx.current = { interval, blocked, closeTarget, closeDone: closeSync.day, phase: phase.k };
+  ctx.current = { interval, blocked, closeTarget, closeDone: closeSync.day, phase: phase.k, fb };
+
+  const [uol, setUol] = useState({ s: 'idle', last: 0, msg: '' });
+  useEffect(() => {
+    if (!fb) return;
+    let busy = false, lastTur = 0;
+    const tick = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const com = await fetchUolCommercial();
+        ingestQ('com', com);
+        if (Date.now() - lastTur > 5 * 60e3) { lastTur = Date.now(); ingestQ('tur', await fetchUolTourism()); }
+        setUol({ s: 'ok', last: Date.now(), msg: '' });
+      } catch (e) { setUol((u) => ({ ...u, s: 'err', msg: e.message })); }
+      finally { busy = false; }
+    };
+    tick();
+    const id = setInterval(tick, (ctx.current.phase === 'session' ? 30 : 60) * 1000);
+    return () => clearInterval(id);
+  }, [fb, phase.k === 'session']);
 
   useEffect(() => {
     const needSync = lastClosedSession(Date.now(), open, close, EDGE + 2) !== closeSync.day;
@@ -172,5 +208,5 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     tur: useMemo(() => lineOf(intra.tur, latest.tur), [intra.tur, latest.tur]),
   };
 
-  return { latest, lines, daily, usage, st, blocked, blockedUntil, left, now, phase, plan, interval, quotaOut, closeSync };
+  return { latest, lines, daily, usage, st, blocked, blockedUntil, left, now, phase, plan, interval, quotaOut, closeSync, fb, fbReason, uol };
 }

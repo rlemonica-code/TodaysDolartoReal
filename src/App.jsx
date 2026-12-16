@@ -83,7 +83,7 @@ export function App() {
       <AlertBanner alert={alarm.alert} onDismiss={alarm.dismiss} />
 
       <main>
-        {st.s === 'err' && <div className="err" role="alert">{st.msg}</div>}
+        {st.s === 'err' && !data.fb && <div className="err" role="alert">{st.msg}</div>}
         {quotaOut && (
           <div className="err notice" role="alert">
             <span>A cota de {limit.toLocaleString('pt-BR')} requisições deste mês está no fim, e as leituras automáticas pararam para a API não bloquear o painel. Elas voltam no dia 1º. Com um plano maior, aumente o limite em Ajustes.</span>
