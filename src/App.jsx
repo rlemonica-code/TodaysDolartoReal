@@ -12,7 +12,8 @@ import { Quote, NomadCard } from './components/Cards.jsx';
 import { IntradayChart } from './components/IntradayChart.jsx';
 import { LineChart } from './components/LineChart.jsx';
 import { AlarmPanel, AlertBanner } from './components/AlarmPanel.jsx';
-import { Converter } from './components/Converter.jsx';
+import { Comparator } from './components/Comparator.jsx';
+import { CATALOG } from './lib/channels.js';
 import { Settings } from './components/Settings.jsx';
 
 const RANGES = [{ k: 'm60', l: '1 h' }, { k: 'm180', l: '3 h' }, { k: 'd1', l: 'Dia' }, { k: 'd2', l: '2 dias' }, { k: 'd5', l: '5 dias' }];
@@ -57,6 +58,22 @@ export function App() {
   const fees = total != null ? total - base : null;
   const calibrate = () => { const v = toNum(cal); if (com && v > 1) { setC('adj', +((v / com.ask - 1) * 100).toFixed(4)); setCal(''); } };
 
+  // ADR-007: comparador. Nomad usa a taxa, o IOF e a calibração dos Ajustes; os outros guardam edições próprias.
+  const [purpose, setPurpose] = usePersisted('purpose', 'p', 'viagem');
+  const [over, setOver] = useState(() => load('chx', {}));
+  useEffect(() => save('chx', over), [over]);
+  const channels = CATALOG.map((c) => {
+    if (c.id === 'nomad') return { ...c, spread: cfg.spread, iof: cfg.iof, baseAdj: adj, custom: false };
+    if (c.id === 'nomad-inv') return { ...c, spread: cfg.spread, baseAdj: adj, ...(over[c.id] || {}), custom: !!over[c.id] };
+    return { ...c, ...(over[c.id] || {}), custom: !!over[c.id] };
+  });
+  const editChannel = (id, field, v) => {
+    if (id === 'nomad') return setC(field === 'spread' ? 'spread' : 'iof', v);
+    setOver((o) => ({ ...o, [id]: { ...(o[id] || {}), [field]: v } }));
+  };
+  const resetChannel = (id) => setOver((o) => { const n = { ...o }; delete n[id]; return n; });
+  const cashIof = tur ? tur.ask * 1.035 : null;
+
   const threshold = Math.max(0.001, toNum(cfg.alarmDrop) || 0.1);
   const alarm = useAlarm({ com, on: cfg.alarmOn, threshold, setOn: (v) => setC('alarmOn', v) });
 
@@ -75,7 +92,7 @@ export function App() {
       <header className="top">
         <div className="hero">
           <h1>Dólar agora{com ? `: R$ ${num(com.ask)}` : ''}</h1>
-          <p className="sub">{gap != null ? `Venda comercial · turismo ${num(gap, 2)}% acima · Nomad ${brl(total)} com taxas` : 'Comercial, turismo e Nomad, atualizando sozinho'}</p>
+          <p className="sub">{gap != null ? `Venda comercial · Nomad ${brl(total)} com taxas · espécie ${brl(cashIof)} com IOF` : 'Comercial, turismo e Nomad, atualizando sozinho'}</p>
         </div>
         <StatusPanel data={data} paused={paused} setPaused={setPaused} wake={wake} toggleWake={toggleWake} theme={theme} setTheme={setTheme} limit={limit} />
       </header>
@@ -99,7 +116,8 @@ export function App() {
 
         <div className="kpis">
           <Quote cls="com" title="Dólar comercial" q={com} now={now} stale={staleOf(com)} note="Mercado interbancário. Base das contas globais como a Nomad." />
-          <Quote cls="tur" title="Dólar turismo" q={tur} now={now} stale={staleOf(tur)} note="Referência para papel-moeda, sem IOF. Casas de câmbio cobram margem por cima." />
+          <Quote cls="tur" title="Dólar turismo" q={tur} now={now} stale={staleOf(tur)} extra={cashIof ? { l: 'Com IOF de 3,5% (o que você paga)', v: cashIof } : null}
+            note="O valor divulgado não inclui o IOF de 3,5% da compra em espécie; a linha de baixo já inclui." />
           <NomadCard com={com} base={base} fees={fees} total={total} io={io} sp={sp} adj={adj} now={now} stale={staleOf(com)} />
         </div>
 
@@ -123,12 +141,11 @@ export function App() {
           <p className="meta">Cada dia útil vai das {cfg.open} às {cfg.close} (pregão da B3), mais a pré-abertura e o pós-fechamento quando há dados. Madrugada e fins de semana ficam fora do eixo. As leituras ficam guardadas neste aparelho por 8 dias.</p>
         </section>
 
+        <Comparator channels={channels} rates={{ com: com && com.ask, tur: tur && tur.ask }} usdText={usdS} onUsd={setUsd} usd={usd}
+          purpose={purpose} onPurpose={setPurpose} onEdit={editChannel} onReset={resetChannel} verified="16/12/2026" />
+
         <div className="two">
           <AlarmPanel on={cfg.alarmOn} threshold={threshold} value={cfg.alarmDrop} onValue={(v) => setC('alarmDrop', v)} info={alarm.info} onToggle={alarm.toggle} onTest={alarm.test} />
-          <Converter value={usdS} onValue={setUsd} usd={usd}
-            rows={[{ n: 'Comercial', k: 'c', v: com && com.ask }, { n: 'Turismo', k: 't', v: tur && tur.ask }, { n: 'Nomad, com taxas', k: 'n', v: total }]} />
-        </div>
-
         <section className="panel" aria-labelledby="hd-h">
           <h2 id="hd-h">Últimos 30 dias (venda no fechamento)</h2>
           <div className="legend">
@@ -138,12 +155,13 @@ export function App() {
           <LineChart height={240} fmtX={dm} fmtTip={dm} empty={st.s === 'err' && !daily ? 'Não foi possível carregar o histórico.' : 'Carregando histórico…'}
             series={daily ? [{ name: 'Comercial', color: 'var(--ink)', pts: daily.com }, { name: 'Turismo', color: 'var(--red)', pts: daily.tur }] : [{ name: '', color: '', pts: [] }]} />
         </section>
+        </div>
 
         <Settings cfg={cfg} setC={setC} cal={cal} setCal={setCal} calibrate={calibrate} canCalibrate={!!com} base={base} adj={adj} />
       </main>
 
       <footer>
-        Dados: <a href="https://docs.awesomeapi.com.br/api-de-moedas" target="_blank" rel="noopener">AwesomeAPI</a> (USD-BRL e USD-BRLT). O turismo da API acompanha o comercial (cerca de 7% acima na venda).
+        Dados: <a href="https://docs.awesomeapi.com.br/api-de-moedas" target="_blank" rel="noopener">AwesomeAPI</a> (USD-BRL e USD-BRLT). O turismo divulgado não inclui IOF.
         O valor Nomad é uma estimativa feita aqui com as taxas do app; a Nomad não publica cotação por API. Não é recomendação financeira.
       </footer>
     </div>

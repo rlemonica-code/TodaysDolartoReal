@@ -99,6 +99,23 @@ h2{font-size:22px;line-height:1.15;margin:0;font-weight:800;font-stretch:108%}
 .tip{position:absolute;top:-6px;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;white-space:nowrap;font-variant-numeric:tabular-nums;transform:translateX(-50%);z-index:2}
 .ring{animation:ring 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ring{from{transform:scale(1);opacity:.7}to{transform:scale(3.2);opacity:0}}
+.cmpx .ph{margin-bottom:8px}
+.rank{list-style:none;margin:8px 0 0;padding:0;border-top:3px solid var(--ink)}
+.rank li{border-bottom:1px solid var(--line)}
+.rk-row{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 4px;background:none;border:0;color:inherit;text-align:left;cursor:pointer;min-height:56px}
+.rk-row:hover{background:var(--soft)}
+.rk-pos{font-weight:800;font-size:18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rk-name{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rk-name b{font-size:16px}.rk-name small{font-size:13px;color:var(--mute)}
+.rk-name em{font-style:normal;font-size:12px;font-weight:800;color:var(--bg);background:var(--green);padding:1px 7px;align-self:flex-start;margin:2px 0}
+.rk-bar{display:block;height:5px;background:var(--line);margin-top:6px;max-width:100%}
+.rk-val{text-align:right;display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
+.rk-val b{font-size:clamp(18px,2.2vw,24px);font-weight:800;white-space:nowrap}.rk-val small{font-size:13px;color:var(--mute)}
+.best .rk-row{box-shadow:inset 6px 0 0 var(--green);padding-left:14px}.best .rk-pos{color:var(--green)}.best .rk-bar{background:var(--green)}
+.rk-more{padding:4px 4px 14px 48px;font-size:14px}.rk-more p{margin:6px 0}
+.rk-more .thr .inp{width:84px}
+@media(max-width:620px){.rk-row{grid-template-columns:26px minmax(0,1fr)}.rk-val{grid-column:2;text-align:left}.rk-more{padding-left:30px}}
+.empty-row{color:var(--mute);padding:20px 0}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:8px 48px}
 label{display:block;font-size:14px;font-weight:700;margin-bottom:6px}
 .inp{width:100%;min-height:48px;font-size:20px;padding:6px 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0;font-variant-numeric:tabular-nums}

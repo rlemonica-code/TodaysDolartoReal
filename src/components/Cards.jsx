@@ -6,7 +6,7 @@ export function Age({ q, now, stale }) {
   return <span className={'age' + (stale ? ' stale' : '')}>{stale ? 'Fonte atrasada · ' : ''}dado das {hms(q.ts)} · {ageText(Math.max(0, now - q.ts))}{q.src === 'uol' ? ' · fonte: UOL' : ''}</span>;
 }
 
-export function Quote({ cls, title, q, note, now, stale }) {
+export function Quote({ cls, title, q, note, now, stale, extra }) {
   const c = q && q.pct > 0 ? 'up' : q && q.pct < 0 ? 'down' : '';
   return (
     <section className={'card ' + cls}>
@@ -20,6 +20,7 @@ export function Quote({ cls, title, q, note, now, stale }) {
         <dt>Compra</dt><dd>{num(q && q.bid)}</dd>
         <dt>Máxima do dia</dt><dd>{num(q && q.high)}</dd>
         <dt>Mínima do dia</dt><dd>{num(q && q.low)}</dd>
+        {extra && <><dt className="tot">{extra.l}</dt><dd className="tot">{num(extra.v)}</dd></>}
       </dl>
       <p className="note">{note}</p>
     </section>
