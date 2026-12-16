@@ -84,7 +84,7 @@ export function App() {
   const gap = com && tur ? (tur.ask / com.ask - 1) * 100 : null;
   const openSettings = () => {
     const d = document.getElementById('ajustes');
-    if (d) { d.open = true; setTimeout(() => { const i = document.getElementById('tk'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 50); }
+    if (d) { d.open = true; setTimeout(() => { const i = document.getElementById('tk') || document.getElementById('key-h'); if (i) { i.scrollIntoView({ block: 'center' }); if (i.id === 'tk') i.focus(); } }, 50); }
   };
 
   return (
@@ -109,7 +109,7 @@ export function App() {
         )}
         {!cfg.token && (
           <div className="err notice">
-            <span>Sem chave da API, os dados vêm de um cache e podem atrasar. A chave é gratuita: crie uma conta em <a href={SIGNUP} target="_blank" rel="noopener">awesomeapi.com.br</a> e cole a chave em Ajustes.</span>
+            <span>Sem chave da API, os dados vêm de um cache e podem atrasar. A chave é gratuita: crie uma conta em <a href={SIGNUP} target="_blank" rel="noopener">awesomeapi.com.br</a> copie a chave e toque em Colar chave.</span>
             <button className="btn" onClick={openSettings}>Colar chave</button>
           </div>
         )}

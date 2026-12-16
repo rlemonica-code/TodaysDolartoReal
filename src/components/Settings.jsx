@@ -1,6 +1,6 @@
 import React from 'react';
 import { num } from '../lib/format.js';
-import { SIGNUP } from '../lib/api.js';
+import { ApiKey } from './ApiKey.jsx';
 
 function Field({ id, label, note, children }) {
   return (
@@ -19,10 +19,8 @@ export function Settings({ cfg, setC, cal, setCal, calibrate, canCalibrate, base
       <summary>Ajustes</summary>
       <fieldset>
         <legend>Dados e cota</legend>
+        <ApiKey token={cfg.token} setToken={(v) => setC('token', v)} />
         <div className="cfg">
-          <Field id="tk" label="Chave da AwesomeAPI" note={<>Fica só neste aparelho. Com chave, os dados chegam sem cache. Crie a sua em <a href={SIGNUP} target="_blank" rel="noopener">awesomeapi.com.br</a>.</>}>
-            <input id="tk" className="inp" type="password" autoComplete="off" value={cfg.token} onChange={(e) => setC('token', e.target.value)} />
-          </Field>
           <Field id="lim" label="Limite de requisições por mês" note="Use o número da sua conta (10.000 no plano gratuito). O painel espaça as leituras do pregão para a cota durar até o fim do mês.">
             <input id="lim" className="inp" type="text" inputMode="numeric" value={cfg.limit} onChange={(e) => setC('limit', e.target.value)} />
           </Field>
