@@ -46,3 +46,8 @@ export async function fetchUolCommercial() {
 export async function fetchUolTourism() {
   return docs(await jsonp(`${UOL}/currency/summary?currency=3&fields=${FIELDS}`)).map(parseUol).filter(valid);
 }
+
+// Comercial: resumo mais recente; dá o fechamento anterior (bid − variação) para a variação do dia (ADR-008).
+export async function fetchUolCommercialSummary() {
+  return docs(await jsonp(`${UOL}/currency/summary?currency=1&fields=${FIELDS}`)).map(parseUol).filter(valid)[0] || null;
+}

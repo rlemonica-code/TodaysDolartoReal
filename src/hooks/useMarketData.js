@@ -4,7 +4,8 @@ import { load, save } from '../lib/storage.js';
 import { dm, hm, today } from '../lib/format.js';
 import { phaseAt, lastClosedSession, EDGE } from '../lib/schedule.js';
 import { planInterval, monthKey } from '../budget.js';
-import { fetchUolCommercial, fetchUolTourism } from '../lib/uol.js';
+import { fetchUolCommercial, fetchUolTourism, fetchUolCommercialSummary } from '../lib/uol.js';
+import { refFromUol, applyRef } from '../lib/reference.js';
 
 const DAY = 864e5;
 const keepFrom = () => Date.now() - 8 * DAY;
@@ -23,6 +24,19 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     return { com: ok(o.com), tur: ok(o.tur) };
   });
   useEffect(() => save('latest', latest), [latest]);
+
+  // ADR-008: fechamento do pregão anterior pela UOL (JSONP, não gasta a cota). Relido a cada 10 min.
+  const [ref, setRef] = useState(() => { const r = load('ref', null); return r && r.day === today() && r.v > 0 ? r : null; });
+  useEffect(() => {
+    const get = async () => {
+      if (document.hidden) return;
+      try { const r = refFromUol(await fetchUolCommercialSummary(), today()); if (r) { setRef(r); save('ref', r); } } catch (e) { /* fica a referência que já havia */ }
+    };
+    get();
+    const id = setInterval(get, 10 * 60e3);
+    return () => clearInterval(id);
+  }, []);
+  const shown = useMemo(() => ({ ...latest, com: applyRef(latest.com, ref) }), [latest, ref]);
 
   const [intra, setIntra] = useState(() => {
     const o = load('intra', { com: [], tur: [] });
@@ -208,5 +222,5 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     tur: useMemo(() => lineOf(intra.tur, latest.tur), [intra.tur, latest.tur]),
   };
 
-  return { latest, lines, daily, usage, st, blocked, blockedUntil, left, now, phase, plan, interval, quotaOut, closeSync, fb, fbReason, uol };
+  return { latest: shown, lines, daily, usage, st, blocked, blockedUntil, left, now, phase, plan, interval, quotaOut, closeSync, fb, fbReason, uol };
 }

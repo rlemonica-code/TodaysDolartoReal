@@ -48,7 +48,7 @@ def run(name, aw_mode, usage=0):
             used: JSON.parse(localStorage.getItem('dolar.usage')).n })""")
         pg.screenshot(path=f'/home/claude/test/u-{name}.png')
         b.close()
-    res['aw'] = len(hits['aw']); res['uol'] = len(hits['uol'])
+    res['aw'] = len(hits['aw']); res['uol'] = len([u for u in hits['uol'] if 'intraday' in u]); res['ref'] = len([u for u in hits['uol'] if 'summary?currency=1' in u])
     print(name, json.dumps(res, ensure_ascii=False)[:600], errs)
     return res, errs
 
@@ -62,7 +62,7 @@ checks = [
     ('AwesomeAPI travada (dado de 12 min): passa para a UOL', stale['big'][0] == '5,7958' and 'o último dado da AwesomeAPI tem 12 min' in stale['status']),
     ('turismo: vale o mais recente (AwesomeAPI de 12 min > UOL de 1 h)', 'fonte: UOL' not in stale['kinds'][1]),
     ('AwesomeAPI fora: turismo da UOL entra, com a fonte no card', 'fonte: UOL' in down['kinds'][1] and down['big'][1] == '5,9963'),
-    ('AwesomeAPI ok: a UOL não é chamada', okr['uol'] == 0 and 'fonte: UOL' not in okr['kinds'][0] and 'reserva' not in okr['status']),
+    ('AwesomeAPI ok: a série da UOL não é chamada (só o fechamento de referência)', okr['uol'] == 0 and okr['ref'] >= 1 and 'fonte: UOL' not in okr['kinds'][0] and 'reserva' not in okr['status']),
     ('cota esgotada: usa a UOL', 'cota da AwesomeAPI acabou' in quota['status'] and quota['big'][0] == '5,7958'),
     ('a UOL não gasta a cota (contador só conta a AwesomeAPI)', down['used'] == down['aw']),
     ('sem erros JS', not (e1 or e2 or e3 or e4)),
