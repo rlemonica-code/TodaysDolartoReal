@@ -1,6 +1,6 @@
 # ADR-008: Uma referência só para a variação do dia
 
-**Status:** Accepted · **Data:** 2026-12-22
+**Status:** Accepted (origem do fechamento substituída pela ADR-009) · **Data:** 2026-12-22
 
 ## Contexto
 O usuário viu "alta" com o dólar caindo. Dados reais de 22/12 11:49: UOL 5,6461, −0,16% contra o fechamento anterior 5,6549.

@@ -1,20 +1,19 @@
-import { refFromUol, applyRef } from '../src/lib/reference.js';
+import { closesFromUol, closeBefore, applyRef } from '../src/lib/reference.js';
 let ok = 0, n = 0; const check = (m, c, x = '') => { n++; ok += !!c; console.log(c ? 'OK ' : 'FALHA', m, x); };
 const ts = (s) => Date.parse(s + '-03:00');
-// Dados reais de 22/12/2026 11:49 (UOL resumo) e 10:27 (AwesomeAPI)
-const uol = { bid: 5.6461, ask: 5.6472, vari: -0.0088, pct: -0.16, ts: ts('2026-12-22T11:49:00') };
-const awe = { bid: 5.6609, ask: 5.6629, vari: 0.019, pct: 0.336765, ts: ts('2026-12-22T10:27:16') };
-const ref = refFromUol(uol, '2026-12-22');
-check('fechamento anterior = 5,6549', Math.abs(ref.v - 5.6549) < 1e-9, ref.v);
-const a = applyRef(awe, ref);
-check('AwesomeAPI das 10:27 passa a +0,11% contra o fechamento', Math.abs(a.pct - 0.1061) < 0.001, a.pct.toFixed(4));
-const u = applyRef(uol, ref);
-check('UOL das 11:49 mostra queda', u.pct < 0 && Math.abs(u.pct + 0.1556) < 0.001, u.pct.toFixed(4));
-check('variação em reais da UOL fica igual', Math.abs(u.vari + 0.0088) < 1e-9, u.vari);
-// Resumo de ontem (antes do pregão de hoje): o bid de ontem é o fechamento
-const ontem = { bid: 5.6554, vari: 0.01, ts: ts('2026-12-21T18:30:00') };
-check('resumo de ontem vira referência de hoje', refFromUol(ontem, '2026-12-22').v === 5.6554);
-check('referência de outro dia não se aplica', applyRef({ ...awe, ts: ts('2026-12-23T09:10:00') }, ref).pct === awe.pct);
-check('sem referência, nada muda', applyRef(awe, null) === awe);
-check('resumo do futuro é recusado', refFromUol({ ...uol, ts: ts('2026-12-23T09:00:00') }, '2026-12-22') === null);
+// Fechamentos oficiais reais (UOL), do mais novo para o mais velho, como a API manda
+const raw = [['2026-12-23', 5.6469], ['2026-12-22', 5.6541], ['2026-12-21', 5.6554], ['2026-12-18', 5.6582]].map(([d, bid]) => ({ bid, ask: bid + 0.0006, ts: ts(d + 'T00:00:00') }));
+const closes = closesFromUol([...raw, { bid: 0, ask: 5.66, ts: ts('2021-12-23T00:00:00') }]);
+check('ordena e descarta linha sem compra', closes.length === 4 && closes[3].v === 5.6469);
+const u = applyRef({ bid: 5.6461, ts: ts('2026-12-22T11:49:00'), vari: -0.0088, pct: -0.16 }, closes);
+check('22/12 compara com 21/12 (5,6554) e mostra queda', u.ref === 5.6554 && u.pct < 0, u.pct.toFixed(4));
+const f = applyRef({ bid: 5.6469, ts: ts('2026-12-23T17:00:00') }, closes);
+check('variação de 23/12 igual à oficial da UOL (-0,0072 / -0,13%)', Math.abs(f.vari + 0.0072) < 1e-9 && f.pct.toFixed(2) === '-0.13');
+const refs = new Set([5.60, 5.64, 5.70].map((bid) => applyRef({ bid, ts: ts('2026-12-28T10:00:00') }, closes).ref));
+check('a referência não se mexe com o preço', refs.size === 1 && refs.has(5.6469));
+check('véspera de Natal compara com 23/12', closeBefore(closes, ts('2026-12-24T09:00:00')).day === '2026-12-23');
+check('cotação de sexta vista no domingo compara com quinta', closeBefore(closes, ts('2026-12-21T09:00:00')).day === '2026-12-18');
+const q = { bid: 5.6, ts: ts('2027-01-20T10:00:00'), pct: 1 };
+check('lista velha demais não é usada', applyRef(q, closes) === q);
+check('sem fechamentos, fica a variação da fonte', applyRef(q, []) === q && applyRef(null, closes) === null);
 console.log(`${ok}/${n}`); if (ok !== n) process.exit(1);

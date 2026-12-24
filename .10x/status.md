@@ -24,3 +24,5 @@ Pedido em 07/12/2026: resolver a "fonte atrasada" e melhorar o design.
 - fonte-unica (ADR-001): entregue em 07/12/2026.
 - cota-e-cedula (ADR-002 + spec Cédula): entregue em 07/12/2026.
 - 07/12/2026 11:47: visual Cédula revertido a pedido do usuário. Voltou o design anterior com a lógica nova (cota, aviso de chave, aviso de atraso). QA 9/9.
+
+2026-12-24: ADR-009 publicada — variação do dia contra o fechamento oficial da UOL (painel e widget com a mesma regra). Testes: reference 8/8, qa_referencia 5/5 e baterias anteriores.

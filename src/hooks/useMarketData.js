@@ -4,8 +4,8 @@ import { load, save } from '../lib/storage.js';
 import { dm, hm, today } from '../lib/format.js';
 import { phaseAt, lastClosedSession, EDGE } from '../lib/schedule.js';
 import { planInterval, monthKey } from '../budget.js';
-import { fetchUolCommercial, fetchUolTourism, fetchUolCommercialSummary } from '../lib/uol.js';
-import { refFromUol, applyRef } from '../lib/reference.js';
+import { fetchUolCommercial, fetchUolTourism, fetchUolCloses } from '../lib/uol.js';
+import { closesFromUol, applyRef } from '../lib/reference.js';
 
 const DAY = 864e5;
 const keepFrom = () => Date.now() - 8 * DAY;
@@ -25,18 +25,22 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
   });
   useEffect(() => save('latest', latest), [latest]);
 
-  // ADR-008: fechamento do pregão anterior pela UOL (JSONP, não gasta a cota). Relido a cada 10 min.
-  const [ref, setRef] = useState(() => { const r = load('ref', null); return r && r.day === today() && r.v > 0 ? r : null; });
+  // ADR-009: fechamentos oficiais pela UOL (JSONP, não gasta a cota). Relidos a cada hora;
+  // se a leitura falhar, tenta de novo em 5 min e vale a lista que já havia.
+  const [closes, setCloses] = useState(() => { const c = load('closes', { list: [] }).list; return Array.isArray(c) ? c.filter((x) => x && x.v > 0 && x.day && isFinite(x.ts)) : []; });
   useEffect(() => {
+    let next = 0;
     const get = async () => {
-      if (document.hidden) return;
-      try { const r = refFromUol(await fetchUolCommercialSummary(), today()); if (r) { setRef(r); save('ref', r); } } catch (e) { /* fica a referência que já havia */ }
+      if (document.hidden || Date.now() < next) return;
+      next = Date.now() + 5 * 60e3;
+      try { const c = closesFromUol(await fetchUolCloses()); if (c.length) { setCloses(c); save('closes', { list: c }); next = Date.now() + 60 * 60e3; } } catch (e) { /* fica a lista anterior */ }
     };
     get();
-    const id = setInterval(get, 10 * 60e3);
-    return () => clearInterval(id);
+    const id = setInterval(get, 60e3);
+    document.addEventListener('visibilitychange', get);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', get); };
   }, []);
-  const shown = useMemo(() => ({ ...latest, com: applyRef(latest.com, ref) }), [latest, ref]);
+  const shown = useMemo(() => ({ ...latest, com: applyRef(latest.com, closes) }), [latest, closes]);
 
   const [intra, setIntra] = useState(() => {
     const o = load('intra', { com: [], tur: [] });

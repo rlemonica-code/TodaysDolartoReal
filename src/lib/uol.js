@@ -47,7 +47,7 @@ export async function fetchUolTourism() {
   return docs(await jsonp(`${UOL}/currency/summary?currency=3&fields=${FIELDS}`)).map(parseUol).filter(valid);
 }
 
-// Comercial: resumo mais recente; dá o fechamento anterior (bid − variação) para a variação do dia (ADR-008).
-export async function fetchUolCommercialSummary() {
-  return docs(await jsonp(`${UOL}/currency/summary?currency=1&fields=${FIELDS}`)).map(parseUol).filter(valid)[0] || null;
+// Comercial: fechamento oficial de cada pregão (ADR-009). A UOL manda ~5 anos; só os campos usados.
+export async function fetchUolCloses() {
+  return docs(await jsonp(`${UOL}/currency/interday/list/years/?currency=1&fields=bidvalue,askvalue,date`, 15000)).map(parseUol).filter(valid);
 }

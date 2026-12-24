@@ -1,20 +1,29 @@
-// ADR-008: a variação do dia tem uma referência só — o fechamento do pregão anterior, pela UOL.
-// A AwesomeAPI compara com a última cotação de forex da noite anterior, que não é o fechamento:
-// em 22/12/2026 ela dava +0,34% (contra 5,6419) enquanto o dólar caía 0,16% (contra 5,6554).
+// ADR-009: a variação do dia tem uma referência só — o fechamento oficial do pregão anterior,
+// lido da série diária da UOL. Antes (ADR-008) ele era deduzido de "bid − variação" do resumo,
+// que oscila alguns décimos de milésimo durante o dia (22/12/2026: 5,6549 deduzido, 5,6554 oficial).
 import { dayOf } from './format.js';
 
-// Resumo da UOL (já no formato parseUol) -> fechamento anterior válido para `day`.
-// Se o resumo é de hoje, o fechamento anterior é bid − variação; se é de um dia antes, o próprio bid.
-export function refFromUol(q, day) {
-  if (!q || !(q.bid > 0) || !isFinite(q.ts)) return null;
-  const qd = dayOf(q.ts);
-  const v = qd === day ? q.bid - (q.vari || 0) : qd < day ? q.bid : NaN;
-  return v > 0 ? { v, day, src: 'uol' } : null;
+const MAX_AGE = 8 * 864e5; // fechamento mais velho que isso não serve (cobre feriado emendado)
+
+// Série diária (já no formato parseUol) -> [{ day, v }] em ordem, só os últimos `keep` pregões.
+export function closesFromUol(list, keep = 15) {
+  return (list || []).filter((q) => q && q.bid > 0 && isFinite(q.ts))
+    .map((q) => ({ day: dayOf(q.ts), v: q.bid, ts: q.ts }))
+    .sort((a, b) => a.ts - b.ts).slice(-keep);
 }
 
-// Recalcula a variação da cotação contra a referência, se ela vale para o dia da cotação.
-export function applyRef(q, ref) {
-  if (!q || !ref || !(ref.v > 0) || dayOf(q.ts) !== ref.day) return q;
-  const vari = q.bid - ref.v;
-  return { ...q, vari, pct: (vari / ref.v) * 100, ref: ref.v };
+// Último fechamento anterior ao dia da cotação.
+export function closeBefore(closes, ts) {
+  const day = dayOf(ts);
+  const c = (closes || []).filter((x) => x.day < day).pop();
+  return c && ts - c.ts <= MAX_AGE ? c : null;
+}
+
+// Recalcula a variação da cotação contra o fechamento oficial; sem ele, fica a variação da fonte.
+export function applyRef(q, closes) {
+  if (!q || !(q.bid > 0) || !isFinite(q.ts)) return q;
+  const c = closeBefore(closes, q.ts);
+  if (!c) return q;
+  const vari = q.bid - c.v;
+  return { ...q, vari, pct: (vari / c.v) * 100, ref: c.v, refDay: c.day };
 }

@@ -48,7 +48,7 @@ def run(name, aw_mode, usage=0):
             used: JSON.parse(localStorage.getItem('dolar.usage')).n })""")
         pg.screenshot(path=f'/home/claude/test/u-{name}.png')
         b.close()
-    res['aw'] = len(hits['aw']); res['uol'] = len([u for u in hits['uol'] if 'intraday' in u]); res['ref'] = len([u for u in hits['uol'] if 'summary?currency=1' in u])
+    res['aw'] = len(hits['aw']); res['uol'] = len([u for u in hits['uol'] if 'intraday' in u]); res['ref'] = len([u for u in hits['uol'] if 'interday' in u])
     print(name, json.dumps(res, ensure_ascii=False)[:600], errs)
     return res, errs
 
