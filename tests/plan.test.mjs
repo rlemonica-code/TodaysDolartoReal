@@ -1,0 +1,17 @@
+import { PLAN_DEFAULTS as D, bands, zoneOf, installments, suggestion, nextFed, FED } from '../src/lib/plan.js';
+let ok = 0, n = 0; const check = (m, c, x = '') => { n++; ok += !!c; console.log(c ? 'OK ' : 'FALHA', m, x); };
+const at = (s) => Date.parse(s + 'T15:00:00-03:00'), b = bands(D);
+const z = [[5.5499, 'oportuna'], [5.55, 'media'], [5.65, 'media'], [5.75, 'media'], [5.7501, 'alta'], [5.90, 'alta'], [5.9001, 'estresse']];
+check('faixas nos limites exatos', z.every(([p, e]) => zoneOf(p, b) === e), z.map(([p]) => zoneOf(p, b)).join(' '));
+check('sem cotação ou faixas fora de ordem: sem veredito', zoneOf(null, b) === null && bands({ low: '5,80', mid: '5,75', high: '5,90' }) === null);
+check('dez/2026 a jun/2027 = 6 compras (jan a jun)', installments('2027-06', at('2026-12-26')) === 6);
+check('nunca mais de 8; mês passado = 0; vazio = nulo', installments('2028-06', at('2026-12-26')) === 8 && installments('2027-01', at('2027-02-10')) === 0 && installments('', 0) === null);
+const c = { ...D, total: '3.000', need: '2027-06' }, now = at('2026-12-26');
+check('na média: 3.000 / 6 = 500', suggestion('media', c, now).to === 500);
+check('oportuno: 40% a 50% do planejado', (({ from, to }) => from === 1200 && to === 1500)(suggestion('oportuna', c, now)));
+check('oportuno nunca passa do que falta', suggestion('oportuna', { ...c, bought: '2.000' }, now).to === 1000);
+check('já comprado reduz a parcela', suggestion('media', { ...c, bought: '1.200' }, at('2027-02-05')).to === 360);
+check('estresse: esperar; tudo comprado: concluído', suggestion('estresse', c, now).wait && suggestion('media', { ...c, bought: '3000' }, now).done);
+check('mês do prazo ou depois dele: tudo que falta', suggestion('media', c, at('2027-06-10')).to === 3000 && suggestion('media', c, at('2027-07-10')).to === 3000);
+check('Fed: próxima é 27/01 e no dia conta 0', nextFed('2026-12-26').day === '2027-01-27' && nextFed('2027-01-27').days === 0 && FED.length === 8 && nextFed('2027-12-01') === null);
+console.log(`${ok}/${n}`); if (ok !== n) process.exit(1);

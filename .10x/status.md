@@ -26,3 +26,5 @@ Pedido em 07/12/2026: resolver a "fonte atrasada" e melhorar o design.
 - 07/12/2026 11:47: visual Cédula revertido a pedido do usuário. Voltou o design anterior com a lógica nova (cota, aviso de chave, aviso de atraso). QA 9/9.
 
 2026-12-24: ADR-009 publicada — variação do dia contra o fechamento oficial da UOL (painel e widget com a mesma regra). Testes: reference 8/8, qa_referencia 5/5 e baterias anteriores.
+
+2026-12-26: ADR-010 — quadro "Hora de comprar?". Testes: plan 11/11, qa_plano 14/14 e baterias anteriores.

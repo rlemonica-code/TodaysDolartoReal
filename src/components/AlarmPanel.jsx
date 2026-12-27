@@ -6,8 +6,8 @@ export function AlertBanner({ alert, onDismiss }) {
   return (
     <div className="alert" role="alert">
       <div>
-        <b>{alert.test ? 'Teste do aviso: ' : ''}O dólar comercial caiu R$ {num(alert.drop)} hoje</b>
-        <span>Agora R$ {num(alert.ask)} na venda; fechamento de ontem {num(alert.prev)}. Leitura das {hms(alert.ts)}.</span>
+        <b>{alert.zone ? 'Momento oportuno para comprar' : `${alert.test ? 'Teste do aviso: ' : ''}O dólar comercial caiu R$ ${num(alert.drop)} hoje`}</b>
+        <span>Agora R$ {num(alert.ask)} na venda{alert.zone ? ', dentro da sua zona de compra' : `; fechamento de ontem ${num(alert.prev)}`}. Leitura das {hms(alert.ts)}.</span>
       </div>
       <button className="btn" onClick={onDismiss}>Entendi</button>
     </div>
@@ -19,7 +19,7 @@ export function AlarmPanel({ on, threshold, value, onValue, info, onToggle, onTe
     <section className={'panel alarm' + (on ? ' on' : '')} aria-labelledby="al-h">
       <h2 id="al-h">Alarme de queda</h2>
       <p className="note">
-        {on ? 'Ligado. ' : 'Desligado. '}Avisa quando o comercial cair R$ {num(threshold, 2)} em relação ao fechamento de ontem{info ? ` (${num(info.prev)})` : ''}, e de novo a cada R$ {num(threshold, 2)} a mais.
+        {on ? 'Ligado. ' : 'Desligado. '}Avisa quando o comercial cair R$ {num(threshold, 2)} em relação ao fechamento de ontem{info ? ` (${num(info.prev)})` : ''}, e de novo a cada R$ {num(threshold, 2)} a mais. Também avisa quando o preço entra na sua zona de compra.
       </p>
       {info && (
         <p className="al-now">

@@ -14,6 +14,8 @@ import { LineChart } from './components/LineChart.jsx';
 import { AlarmPanel, AlertBanner } from './components/AlarmPanel.jsx';
 import { Comparator } from './components/Comparator.jsx';
 import { CATALOG } from './lib/channels.js';
+import { BuyPlan } from './components/BuyPlan.jsx';
+import { PLAN_DEFAULTS, bands, zoneOf } from './lib/plan.js';
 import { Settings } from './components/Settings.jsx';
 
 const RANGES = [{ k: 'm60', l: '1 h' }, { k: 'm180', l: '3 h' }, { k: 'd1', l: 'Dia' }, { k: 'd2', l: '2 dias' }, { k: 'd5', l: '5 dias' }];
@@ -75,7 +77,13 @@ export function App() {
   const cashIof = tur ? tur.ask * 1.035 : null;
 
   const threshold = Math.max(0.001, toNum(cfg.alarmDrop) || 0.1);
-  const alarm = useAlarm({ com, on: cfg.alarmOn, threshold, setOn: (v) => setC('alarmOn', v) });
+  // ADR-010: quadro "Hora de comprar?"
+  const [plan, setPlan] = useState(() => load('plan', PLAN_DEFAULTS));
+  useEffect(() => save('plan', plan), [plan]);
+  const closes30 = daily ? daily.com.map((p) => p.v).filter((v) => v > 0) : [];
+  const avg30 = closes30.length >= 15 ? closes30.reduce((a, v) => a + v, 0) / closes30.length : null;
+  const zone = zoneOf(com && com.ask, bands(plan));
+  const alarm = useAlarm({ com, zone, on: cfg.alarmOn, threshold, setOn: (v) => setC('alarmOn', v) });
 
   // "Atrasado" só faz sentido com o pregão aberto: fora dele o dado parado é normal.
   const staleOf = (q) => !!q && phase.k === 'session' && now - q.ts > 5 * 60e3;
@@ -113,6 +121,8 @@ export function App() {
             <button className="btn" onClick={openSettings}>Colar chave</button>
           </div>
         )}
+
+        <BuyPlan q={com} nomad={total} cfg={plan} setC={(k, v) => setPlan((o) => ({ ...o, [k]: v }))} now={now} avg={avg30} />
 
         <div className="kpis">
           <Quote cls="com" title="Dólar comercial" q={com} now={now} stale={staleOf(com)} note="Mercado interbancário. Base das contas globais como a Nomad." />
