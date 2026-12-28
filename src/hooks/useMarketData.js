@@ -68,6 +68,7 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
 
   const [st, setSt] = useState({ s: 'load', msg: '', last: 0 });
   const [blockedUntil, setBlockedUntil] = useState(0);
+  const [keyBad, setKeyBad] = useState(false); // 401: a chave guardada não vale mais
   const [left, setLeft] = useState(null);
   const [now, setNow] = useState(Date.now());
   const backoff = useRef(0), lastSeries = useRef(0), syncing = useRef(false), syncRetry = useRef(0), ctx = useRef(null);
@@ -77,6 +78,7 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     if (e && (e.status === 429 || e.status === 403 || e.status === 401)) {
       const until = Date.now() + 60 * 60e3;
       setBlockedUntil(until);
+      setKeyBad(e.status === 401);
       const why = e.status === 401 ? 'a chave da API foi recusada' : 'a cota acabou ou houve pedidos demais';
       setSt((s) => ({ ...s, s: 'err', msg: `A API recusou as leituras (código ${e.status}): ${why}. Nova tentativa às ${hm(until)}.` }));
       return;
@@ -155,7 +157,7 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
   const staleLimit = phase.k === 'session' ? 5 * 60e3 : (phase.k === 'pre' || phase.k === 'after') ? 45 * 60e3 : Infinity;
   const fbReason = phase.k === 'weekend' ? null
     : quotaOut ? 'a cota da AwesomeAPI acabou'
-    : blocked ? 'a AwesomeAPI bloqueou as leituras'
+    : blocked ? (keyBad ? 'a AwesomeAPI recusou a sua chave' : 'a AwesomeAPI bloqueou as leituras')
     : st.s === 'err' ? 'a AwesomeAPI não respondeu'
     : st.s === 'ok' && awAge > staleLimit ? `o último dado da AwesomeAPI tem ${Math.round(awAge / 60e3)} min`
     : null;
@@ -184,6 +186,15 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     const id = setInterval(tick, (ctx.current.phase === 'session' ? 30 : 60) * 1000);
     return () => clearInterval(id);
   }, [fb, phase.k === 'session']);
+
+  // Chave trocada: libera as leituras na hora, sem esperar a hora de bloqueio da chave antiga.
+  const firstTok = useRef(token);
+  useEffect(() => {
+    if (firstTok.current === token) return;
+    firstTok.current = token;
+    setBlockedUntil(0); setKeyBad(false); backoff.current = 0;
+    fetchLive();
+  }, [token]);
 
   useEffect(() => {
     const needSync = lastClosedSession(Date.now(), open, close, EDGE + 2) !== closeSync.day;
@@ -226,5 +237,5 @@ export function useMarketData({ token, open, close, limit, minSec, paused }) {
     tur: useMemo(() => lineOf(intra.tur, latest.tur), [intra.tur, latest.tur]),
   };
 
-  return { latest: shown, lines, daily, usage, st, blocked, blockedUntil, left, now, phase, plan, interval, quotaOut, closeSync, fb, fbReason, uol };
+  return { latest: shown, lines, daily, usage, st, blocked, blockedUntil, left, now, phase, plan, interval, quotaOut, closeSync, fb, fbReason, uol, keyBad: blocked && keyBad };
 }

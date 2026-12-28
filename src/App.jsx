@@ -115,6 +115,12 @@ export function App() {
             <button className="btn" onClick={openSettings}>Abrir ajustes</button>
           </div>
         )}
+        {data.keyBad && cfg.token && (
+          <div className="err notice" role="alert">
+            <span>A AwesomeAPI recusou a chave guardada neste iPad. Se você gerou outra, cole a nova. Até lá, os valores vêm da UOL durante o pregão.</span>
+            <button className="btn" onClick={openSettings}>Trocar chave</button>
+          </div>
+        )}
         {!cfg.token && (
           <div className="err notice">
             <span>Sem chave da API, os dados vêm de um cache e podem atrasar. A chave é gratuita: crie uma conta em <a href={SIGNUP} target="_blank" rel="noopener">awesomeapi.com.br</a> copie a chave e toque em Colar chave.</span>
